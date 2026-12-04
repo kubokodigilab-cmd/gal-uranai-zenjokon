@@ -282,6 +282,16 @@
         class="mt-6 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← 戻る</button>
     </section>
 
+    <!-- STEP 3.6: 気分の色選択（一日の占いのみ） -->
+    <section id="view-3-color" class="view mt-7 hidden" aria-labelledby="h-3-color">
+      <p class="text-center font-dot text-xs text-pink-500">STEP 3</p>
+      <h2 id="h-3-color" class="text-center text-xl font-extrabold">今の気分の色は？</h2>
+      <p id="step3-color-gal" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
+      <div id="color-list" class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5"></div>
+      <button type="button" data-back="3.5"
+        class="mt-6 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← 戻る</button>
+    </section>
+
     <!-- STEP 4: 具体的な悩み -->
     <section id="view-4" class="view mt-7 hidden" aria-labelledby="h-4">
       <p class="text-center font-dot text-xs text-pink-500">STEP 4</p>
@@ -417,7 +427,7 @@
       <p id="error-text" class="mt-3 font-bold text-slate-700"></p>
       <button id="retry-btn" type="button"
         class="mt-5 rounded-full bg-pink-500 px-8 py-3 font-extrabold text-white shadow-lg transition hover:scale-[1.02]">もう一回トライ</button>
-      <button type="button" data-back="4" class="mt-3 block w-full text-sm font-bold text-pink-600">← 悩み選びに戻る</button>
+      <button id="back-from-error" type="button" class="mt-3 block w-full text-sm font-bold text-pink-600">← 戻る</button>
     </section>
 
     <footer class="mt-12 text-center text-xs text-slate-500">
@@ -433,7 +443,7 @@
       '運気の波、キャッチ中🌊', 'レシート用紙セット中🧾', 'もうちょいで発券するよ〜💖',
     ];
 
-    const state = { category: null, worry: null, gal: null, fortuneType: null, zodiac: null };
+    const state = { category: null, worry: null, gal: null, fortuneType: null, zodiac: null, moodColor: null };
     const $ = (id) => document.getElementById(id);
     const byId = (list, id) => list.find((x) => x.id === id);
     const cat = () => byId(CATEGORIES, state.category);
@@ -554,7 +564,7 @@
       })));
     }
 
-    // STEP 3.5: 12星座選択（一日の占いのみ、選ぶと自動でSTEP 4へ）
+    // STEP 3.5: 12星座選択（一日の占いのみ、選ぶと自動でSTEP 3.6へ）
     function renderZodiacs() {
       const g = gal();
       $('step3-zodiac-gal').textContent = `担当：${g.emoji} ${g.name}`;
@@ -563,8 +573,41 @@
           className: 'flex flex-col items-center gap-1 p-3 text-center',
           pressed: z.id === state.zodiac,
           children: [el('span', 'text-3xl', z.emoji), el('span', 'font-extrabold text-sm', z.name), el('span', 'text-[10px] text-slate-500', z.date)],
-          onClick: () => { state.zodiac = z.id; setTimeout(() => go(4), 180); },
+          onClick: () => { state.zodiac = z.id; setTimeout(() => go(3.6), 180); },
         });
+        b.style.animationDelay = `${i * 30}ms`;
+        b.classList.add('pop-in');
+        return b;
+      }));
+    }
+
+    // STEP 3.6: 気分の色選択（一日の占いのみ、選ぶと自動で占いを実行）
+    function renderMoodColors() {
+      const g = gal();
+      $('step3-color-gal').textContent = `担当：${g.emoji} ${g.name}`;
+      const colors = [
+        { id: 'black', name: '黒', hex: '#000000' },
+        { id: 'blue', name: '青', hex: '#3b82f6' },
+        { id: 'yellow', name: '黄色', hex: '#facc15' },
+        { id: 'pink', name: 'ピンク', hex: '#ec4899' },
+        { id: 'red', name: '赤', hex: '#ef4444' },
+        { id: 'white', name: '白', hex: '#ffffff' },
+        { id: 'green', name: '緑', hex: '#22c55e' },
+        { id: 'purple', name: '紫', hex: '#a855f7' },
+        { id: 'orange', name: 'オレンジ', hex: '#f97316' },
+        { id: 'cyan', name: '水色', hex: '#06b6d4' },
+      ];
+      $('color-list').replaceChildren(...colors.map((c, i) => {
+        const b = option({
+          className: 'flex flex-col items-center gap-2 p-4 text-center',
+          pressed: c.id === state.moodColor,
+          children: [
+            el('span', 'w-16 h-16 rounded-full shadow-md border-4 border-white', ''),
+            el('span', 'font-extrabold text-sm', c.name),
+          ],
+          onClick: () => { state.moodColor = c.id; setTimeout(() => runFortune(), 180); },
+        });
+        b.firstChild.style.backgroundColor = c.hex;
         b.style.animationDelay = `${i * 30}ms`;
         b.classList.add('pop-in');
         return b;
@@ -597,6 +640,7 @@
         }));
         state.worry ? showRunArea(false) : $('run-area').classList.add('hidden');
       }
+    }
 
     function showRunArea(animate = true) {
       const area = $('run-area'), g = gal();
@@ -621,7 +665,7 @@
     }
 
     function setNav(step) {
-      $('nav-fill').style.width = `${(Math.max(step - 1, 0) / 4) * 100}%`;
+      $('nav-fill').style.width = `${(Math.max(step - 1, 0) / 5) * 100}%`;
       document.querySelectorAll('#nav li').forEach((li) => {
         const n = Number(li.dataset.step);
         const node = li.querySelector('.nav-node'), label = li.querySelector('.nav-label');
@@ -642,9 +686,10 @@
       if (step === 2) renderFortuneTypes();
       if (step === 3) renderCategories();
       if (step === 3.5) renderZodiacs();
+      if (step === 3.6) renderMoodColors();
       if (step === 4) renderWorries();
       setNav(step);
-      show('view-' + (step === 3.5 ? '3-zodiac' : step));
+      show('view-' + (step === 3.5 ? '3-zodiac' : step === 3.6 ? '3-color' : step));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -668,7 +713,7 @@
         const res = await fetch('/api/fortune', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ category: state.category, worry: state.worry, gal: state.gal, fortuneType: state.fortuneType, zodiac: state.zodiac }),
+          body: JSON.stringify({ category: state.category, worry: state.worry, gal: state.gal, fortuneType: state.fortuneType, zodiac: state.zodiac, moodColor: state.moodColor }),
         });
         let data, demo = false;
         if (isLocal && (res.status === 404 || res.status === 405 || res.status === 501)) {
@@ -682,7 +727,8 @@
         }
         renderReceipt(data, demo);
       } catch (err) {
-        setNav(4);
+        const navStep = state.fortuneType === 'daily' ? 3.6 : 4;
+        setNav(navStep);
         $('error-text').textContent = err.message || '通信エラーかも…電波いいとこでもう一回やってみて🙏';
         show('view-error');
       }
@@ -699,10 +745,11 @@
       $('rc-no').textContent = `No.${no}`;
       
       if (state.fortuneType === 'daily') {
-        $('rc-genre').textContent = `${c.emoji} ${c.label}`;
-        $('rc-worry').textContent = z ? `${z.emoji} ${z.name}` : '今日の運勢';
+        // 一日の占いの場合はジャンルの代わりに占いタイプを表示
+        $('rc-genre').textContent = `☀️ 一日の占い`;
+        $('rc-worry').textContent = z ? `${z.emoji} ${z.name}の運勢` : '今日の運勢';
       } else {
-        $('rc-genre').textContent = `${c.emoji} ${c.label}`;
+        $('rc-genre').textContent = c ? `${c.emoji} ${c.label}` : '';
         $('rc-worry').textContent = w ? w.label : '今日の運勢';
       }
       
@@ -723,7 +770,7 @@
       $('rc-quote').textContent = QUOTES[Math.floor(Math.random() * QUOTES.length)];
       $('rc-quote-by').textContent = `── ${g.name}より`;
       $('rc-total').textContent = `${score} pt`;
-      $('rc-code').textContent = `GAL-${c.id.toUpperCase()}-${no}`;
+      $('rc-code').textContent = `GAL-${state.fortuneType === 'daily' ? 'DAILY' : c.id.toUpperCase()}-${no}`;
       $('demo-note').classList.toggle('hidden', !demo);
 
       setNav(5);
@@ -754,8 +801,12 @@
 
     /* ---------- イベント ---------- */
     document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.back))));
+    $('back-from-error').addEventListener('click', () => {
+      const backTo = state.fortuneType === 'daily' ? 3.6 : 4;
+      go(backTo);
+    });
     $('back-from-step4').addEventListener('click', () => {
-      const backTo = state.fortuneType === 'daily' ? 3.5 : 3;
+      const backTo = state.fortuneType === 'daily' ? 3.6 : 3;
       go(backTo);
     });
     $('run-btn').addEventListener('click', runFortune);
@@ -763,7 +814,7 @@
     $('start-btn').addEventListener('click', () => go(1));
     $('print-btn').addEventListener('click', () => window.print());
     $('restart-btn').addEventListener('click', () => {
-      state.category = state.worry = state.gal = state.fortuneType = state.zodiac = null;
+      state.category = state.worry = state.gal = state.fortuneType = state.zodiac = state.moodColor = null;
       show('view-0');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
