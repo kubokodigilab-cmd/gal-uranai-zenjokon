@@ -97,7 +97,7 @@
        ========================================================= */
     @media (orientation: landscape) and (min-width: 900px) {
       #app { max-width: 1180px; padding: 18px 28px 8px; display: flex; flex-direction: column; min-height: 100dvh; }
-      body:not([data-view="view-4"]) #app { height: 100dvh; }
+      body:not([data-view="view-5"]) #app { height: 100dvh; }
 
       /* ヘッダーとナビを横一列に */
       #chrome:not(.hidden) { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
@@ -126,14 +126,21 @@
       #gal-list .gal-text > span:first-child { font-size: .9rem; white-space: nowrap; }
       #gal-list .gal-text > span:nth-child(2) { font-size: .7rem; }
 
-      /* STEP 2：ジャンル 3×2 の大きめボタン */
+      /* STEP 2：占いタイプ選択 */
+      #fortune-type-list { flex: 1; min-height: 0; margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 14px; }
+      #fortune-type-list > .option { justify-content: center; }
+      #fortune-type-list > .option > span:first-child { font-size: 3rem; line-height: 1; }
+      #fortune-type-list > .option > span:nth-child(2) { font-size: 1.25rem; }
+      #fortune-type-list > .option > span:nth-child(3) { font-size: .85rem; }
+
+      /* STEP 3：ジャンル 3×2 の大きめボタン */
       #category-list { flex: 1; min-height: 0; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 14px; }
       #category-list > .option { justify-content: center; }
       #category-list > .option > span:first-child { font-size: 3rem; line-height: 1; }
       #category-list > .option > span:nth-child(2) { font-size: 1.25rem; }
       #category-list > .option > span:nth-child(3) { font-size: .85rem; }
 
-      /* STEP 3：悩み 2×2 ＋ 占うボタンを横並び */
+      /* STEP 4：悩み 2×2 ＋ 占うボタンを横並び */
       #worry-list { flex: 1; min-height: 0; margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 14px; max-height: 300px; }
       #worry-list > .option { font-size: 1.15rem; }
       #run-area:not(.hidden) { display: flex; align-items: stretch; gap: 16px; margin-top: 14px; }
@@ -141,8 +148,8 @@
       #run-btn { margin-top: 0; width: 38%; flex-shrink: 0; }
 
       /* 結果：レシートと担当ギャルを横並び（ここはスクロールOK） */
-      #view-4:not(.hidden) { display: grid; grid-template-columns: minmax(0, 400px) 300px; justify-content: center; align-items: start; gap: 40px; }
-      #view-4 > div { margin: 0; width: 100%; max-width: none; }
+      #view-5:not(.hidden) { display: grid; grid-template-columns: minmax(0, 400px) 300px; justify-content: center; align-items: start; gap: 40px; }
+      #view-5 > div { margin: 0; width: 100%; max-width: none; }
       #result-side { position: sticky; top: 16px; }
       #rc-gal-figure { display: block; }
     }
@@ -155,8 +162,8 @@
       @page { size: 80mm auto; margin: 4mm; }
       html, body { background: #fff !important; }
       #chrome, #app > footer, #result-side, .printer-slot, #demo-note,
-      .view:not(#view-4) { display: none !important; }
-      #app, #view-4, #view-4 > div, .receipt-clip {
+      .view:not(#view-5) { display: none !important; }
+      #app, #view-5, #view-5 > div, .receipt-clip {
         display: block !important; height: auto !important; min-height: 0 !important;
         max-width: none !important; width: auto !important; margin: 0 !important; padding: 0 !important;
         overflow: visible !important; position: static !important;
@@ -224,6 +231,10 @@
             <span class="nav-label whitespace-nowrap font-dot text-[11px]">STEP 3</span>
           </li>
           <li class="flex w-12 flex-col items-center gap-1" data-step="4">
+            <span class="nav-node grid h-12 w-12 place-items-center rounded-full border-4 border-white font-dot text-sm shadow-md">4</span>
+            <span class="nav-label whitespace-nowrap font-dot text-[11px]">STEP 4</span>
+          </li>
+          <li class="flex w-12 flex-col items-center gap-1" data-step="5">
             <span class="nav-node grid h-12 w-12 place-items-center rounded-full border-4 border-white text-lg shadow-md">🧾</span>
             <span class="nav-label whitespace-nowrap font-dot text-[11px]">結果</span>
           </li>
@@ -241,21 +252,41 @@
         class="mt-6 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← トップに戻る</button>
     </section>
 
-    <!-- STEP 2: ジャンル -->
+    <!-- STEP 2: 占いタイプ選択 -->
     <section id="view-2" class="view mt-7 hidden" aria-labelledby="h-2">
       <p class="text-center font-dot text-xs text-pink-500">STEP 2</p>
-      <h2 id="h-2" class="text-center text-xl font-extrabold">悩みのジャンルは？</h2>
+      <h2 id="h-2" class="text-center text-xl font-extrabold">選んでね💖</h2>
       <p id="step2-gal" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
-      <div id="category-list" class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3"></div>
+      <div id="fortune-type-list" class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2"></div>
       <button type="button" data-back="1"
         class="mt-6 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← 戻る</button>
     </section>
 
-    <!-- STEP 3: 具体的な悩み -->
+    <!-- STEP 3: ジャンル -->
     <section id="view-3" class="view mt-7 hidden" aria-labelledby="h-3">
       <p class="text-center font-dot text-xs text-pink-500">STEP 3</p>
-      <h2 id="h-3" class="text-center text-xl font-extrabold">具体的にはどんな感じ？</h2>
-      <p id="step3-genre" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
+      <h2 id="h-3" class="text-center text-xl font-extrabold">悩みのジャンルは？</h2>
+      <p id="step3-gal" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
+      <div id="category-list" class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3"></div>
+      <button type="button" data-back="2"
+        class="mt-6 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← 戻る</button>
+    </section>
+
+    <!-- STEP 3.5: 12星座選択（一日の占いのみ） -->
+    <section id="view-3-zodiac" class="view mt-7 hidden" aria-labelledby="h-3-zodiac">
+      <p class="text-center font-dot text-xs text-pink-500">STEP 3</p>
+      <h2 id="h-3-zodiac" class="text-center text-xl font-extrabold">あなたの星座は？</h2>
+      <p id="step3-zodiac-gal" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
+      <div id="zodiac-list" class="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-4"></div>
+      <button type="button" data-back="2"
+        class="mt-6 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← 戻る</button>
+    </section>
+
+    <!-- STEP 4: 具体的な悩み -->
+    <section id="view-4" class="view mt-7 hidden" aria-labelledby="h-4">
+      <p class="text-center font-dot text-xs text-pink-500">STEP 4</p>
+      <h2 id="h-4" class="text-center text-xl font-extrabold">具体的にはどんな感じ？</h2>
+      <p id="step4-genre" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
       <div id="worry-list" class="mt-5 grid gap-3"></div>
 
       <div id="run-area" class="mt-6 hidden">
@@ -268,7 +299,7 @@
           🔮 今すぐ占う！
         </button>
       </div>
-      <button type="button" data-back="2"
+      <button id="back-from-step4" type="button"
         class="mt-4 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← 戻る</button>
     </section>
 
@@ -278,9 +309,9 @@
       <p id="loading-text" class="mt-4 font-extrabold text-pink-600">ギャルが星読み中…✨</p>
     </section>
 
-    <!-- STEP 4: 結果レシート -->
-    <section id="view-4" class="view mt-7 hidden" aria-labelledby="h-4">
-      <h2 id="h-4" class="sr-only">占い結果</h2>
+    <!-- STEP 5: 結果レシート -->
+    <section id="view-5" class="view mt-7 hidden" aria-labelledby="h-5">
+      <h2 id="h-5" class="sr-only">占い結果</h2>
       <div class="mx-auto max-w-sm">
         <!-- 発券機 -->
         <div class="printer-slot relative z-10 mx-auto flex h-10 items-center justify-center rounded-2xl px-4 shadow-lg">
@@ -386,7 +417,7 @@
       <p id="error-text" class="mt-3 font-bold text-slate-700"></p>
       <button id="retry-btn" type="button"
         class="mt-5 rounded-full bg-pink-500 px-8 py-3 font-extrabold text-white shadow-lg transition hover:scale-[1.02]">もう一回トライ</button>
-      <button type="button" data-back="3" class="mt-3 block w-full text-sm font-bold text-pink-600">← 悩み選びに戻る</button>
+      <button type="button" data-back="4" class="mt-3 block w-full text-sm font-bold text-pink-600">← 悩み選びに戻る</button>
     </section>
 
     <footer class="mt-12 text-center text-xs text-slate-500">
@@ -395,19 +426,20 @@
   </main>
 
   <script type="module">
-    import { CATEGORIES, GALS, QUOTES } from './data.js';
+    import { CATEGORIES, GALS, QUOTES, ZODIAC_SIGNS } from './data.js';
 
     const LOADING_LINES = [
       'ギャルが星読み中…✨', 'タロット、シャッフルしてる〜🃏', 'ネイル乾かしながら占ってる💅',
       '運気の波、キャッチ中🌊', 'レシート用紙セット中🧾', 'もうちょいで発券するよ〜💖',
     ];
 
-    const state = { category: null, worry: null, gal: null };
+    const state = { category: null, worry: null, gal: null, fortuneType: null, zodiac: null };
     const $ = (id) => document.getElementById(id);
     const byId = (list, id) => list.find((x) => x.id === id);
     const cat = () => byId(CATEGORIES, state.category);
     const worry = () => cat()?.worries.find((w) => w.id === state.worry);
     const gal = () => byId(GALS, state.gal);
+    const zodiac = () => byId(ZODIAC_SIGNS, state.zodiac);
 
     function el(tag, className, text) {
       const e = document.createElement(tag);
@@ -481,10 +513,35 @@
       }));
     }
 
-    // STEP 2: ジャンル（選ぶと自動でSTEP 3へ）
-    function renderCategories() {
+    // STEP 2: 占いタイプ選択（選ぶと自動でSTEP 3へ）
+    function renderFortuneTypes() {
       const g = gal();
       $('step2-gal').textContent = `担当：${g.emoji} ${g.name}`;
+      const types = [
+        { id: 'worry', label: '悩み占い', desc: 'どんな悩みでも聞かせてね♡', emoji: '💭' },
+        { id: 'daily', label: '一日の占い', desc: '今日の運勢占おう✨', emoji: '☀️' },
+      ];
+      $('fortune-type-list').replaceChildren(...types.map((t) => option({
+        className: 'flex flex-col items-center gap-2 p-6 text-center',
+        pressed: t.id === state.fortuneType,
+        children: [el('span', 'text-4xl', t.emoji), el('span', 'font-extrabold text-lg', t.label), el('span', 'text-xs text-slate-500', t.desc)],
+        onClick: () => {
+          state.fortuneType = t.id;
+          if (t.id === 'daily') {
+            // 一日の占いの場合はSTEP 3.5（12星座選択）へ
+            setTimeout(() => go(3.5), 180);
+          } else {
+            // 悩み占いの場合はSTEP 3へ
+            setTimeout(() => go(3), 180);
+          }
+        },
+      })));
+    }
+
+    // STEP 3: ジャンル選択（選ぶと自動でSTEP 4へ）
+    function renderCategories() {
+      const g = gal();
+      $('step3-gal').textContent = `担当：${g.emoji} ${g.name}`;
       $('category-list').replaceChildren(...CATEGORIES.map((c) => option({
         className: 'flex flex-col items-center gap-1 p-4 text-center',
         pressed: c.id === state.category,
@@ -492,27 +549,54 @@
         onClick: () => {
           if (state.category !== c.id) state.worry = null;
           state.category = c.id;
-          setTimeout(() => go(3), 180);
+          setTimeout(() => go(4), 180);
         },
       })));
     }
 
-    // STEP 3: 具体的な悩み（選ぶと「今すぐ占う！」が出現）
-    function renderWorries() {
-      const c = cat();
-      $('step3-genre').textContent = `${c.emoji} ${c.label}`;
-      $('worry-list').replaceChildren(...c.worries.map((w, i) => {
+    // STEP 3.5: 12星座選択（一日の占いのみ、選ぶと自動でSTEP 4へ）
+    function renderZodiacs() {
+      const g = gal();
+      $('step3-zodiac-gal').textContent = `担当：${g.emoji} ${g.name}`;
+      $('zodiac-list').replaceChildren(...ZODIAC_SIGNS.map((z, i) => {
         const b = option({
-          className: 'slide-in flex items-center gap-3 px-5 py-4 text-left',
-          pressed: w.id === state.worry,
-          children: [el('span', 'text-xl text-pink-400', '♡'), el('span', 'font-extrabold', w.label)],
-          onClick: () => { state.worry = w.id; showRunArea(); },
+          className: 'flex flex-col items-center gap-1 p-3 text-center',
+          pressed: z.id === state.zodiac,
+          children: [el('span', 'text-3xl', z.emoji), el('span', 'font-extrabold text-sm', z.name), el('span', 'text-[10px] text-slate-500', z.date)],
+          onClick: () => { state.zodiac = z.id; setTimeout(() => go(4), 180); },
         });
-        b.style.animationDelay = `${i * 50}ms`;
+        b.style.animationDelay = `${i * 30}ms`;
+        b.classList.add('pop-in');
         return b;
       }));
-      state.worry ? showRunArea(false) : $('run-area').classList.add('hidden');
     }
+
+    // STEP 4: 具体的な悩み（選ぶと「今すぐ占う！」が出現）
+    function renderWorries() {
+      const c = cat();
+      const h4 = $('h-4');
+      if (state.fortuneType === 'daily') {
+        h4.textContent = '今日の運勢を占おう！';
+        $('step4-genre').textContent = `${c.emoji} ${c.label}`;
+        // 一日の占いの場合は選択肢を表示しない
+        $('worry-list').replaceChildren();
+        // すぐに「占う」ボタンを表示
+        showRunArea(false);
+      } else {
+        h4.textContent = '具体的にはどんな感じ？';
+        $('step4-genre').textContent = `${c.emoji} ${c.label}`;
+        $('worry-list').replaceChildren(...c.worries.map((w, i) => {
+          const b = option({
+            className: 'slide-in flex items-center gap-3 px-5 py-4 text-left',
+            pressed: w.id === state.worry,
+            children: [el('span', 'text-xl text-pink-400', '♡'), el('span', 'font-extrabold', w.label)],
+            onClick: () => { state.worry = w.id; showRunArea(); },
+          });
+          b.style.animationDelay = `${i * 50}ms`;
+          return b;
+        }));
+        state.worry ? showRunArea(false) : $('run-area').classList.add('hidden');
+      }
 
     function showRunArea(animate = true) {
       const area = $('run-area'), g = gal();
@@ -537,17 +621,17 @@
     }
 
     function setNav(step) {
-      $('nav-fill').style.width = `${(Math.max(step - 1, 0) / 3) * 100}%`;
+      $('nav-fill').style.width = `${(Math.max(step - 1, 0) / 4) * 100}%`;
       document.querySelectorAll('#nav li').forEach((li) => {
         const n = Number(li.dataset.step);
         const node = li.querySelector('.nav-node'), label = li.querySelector('.nav-label');
         const s = n < step ? 'done' : n === step ? 'current' : 'todo';
         node.dataset.state = s;
         node.className = 'nav-node grid h-12 w-12 place-items-center rounded-full border-4 border-white shadow-md ' +
-          (n === 4 ? 'text-lg ' : 'font-dot text-sm ') +
+          (n === 5 ? 'text-lg ' : 'font-dot text-sm ') +
           (s === 'current' ? 'bg-pink-500 text-white shadow-pink-300'
             : s === 'done' ? 'bg-pink-200 text-pink-600' : 'bg-white/70 text-slate-400');
-        if (n !== 4) node.textContent = s === 'done' ? '♥' : String(n);
+        if (n !== 5) node.textContent = s === 'done' ? '♥' : String(n);
         label.className = 'nav-label whitespace-nowrap font-dot text-[11px] ' + (s === 'todo' ? 'text-slate-400' : 'text-pink-600');
         if (s === 'current') li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
       });
@@ -555,15 +639,17 @@
 
     function go(step) {
       if (step === 1) renderGals();
-      if (step === 2) renderCategories();
-      if (step === 3) renderWorries();
+      if (step === 2) renderFortuneTypes();
+      if (step === 3) renderCategories();
+      if (step === 3.5) renderZodiacs();
+      if (step === 4) renderWorries();
       setNav(step);
-      show('view-' + step);
+      show('view-' + (step === 3.5 ? '3-zodiac' : step));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function startLoading() {
-      setNav(4);
+      setNav(5);
       show('view-loading');
       let i = 0;
       $('loading-text').textContent = LOADING_LINES[0];
@@ -582,7 +668,7 @@
         const res = await fetch('/api/fortune', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ category: state.category, worry: state.worry, gal: state.gal }),
+          body: JSON.stringify({ category: state.category, worry: state.worry, gal: state.gal, fortuneType: state.fortuneType, zodiac: state.zodiac }),
         });
         let data, demo = false;
         if (isLocal && (res.status === 404 || res.status === 405 || res.status === 501)) {
@@ -596,14 +682,14 @@
         }
         renderReceipt(data, demo);
       } catch (err) {
-        setNav(3);
+        setNav(4);
         $('error-text').textContent = err.message || '通信エラーかも…電波いいとこでもう一回やってみて🙏';
         show('view-error');
       }
     }
 
     function renderReceipt(r, demo) {
-      const c = cat(), w = worry(), g = gal();
+      const c = cat(), w = worry(), g = gal(), z = zodiac();
       const score = Math.max(0, Math.min(100, Math.round(Number(r.score) || 0)));
       const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
@@ -611,8 +697,15 @@
 
       $('rc-date').textContent = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
       $('rc-no').textContent = `No.${no}`;
-      $('rc-genre').textContent = `${c.emoji} ${c.label}`;
-      $('rc-worry').textContent = w.label;
+      
+      if (state.fortuneType === 'daily') {
+        $('rc-genre').textContent = `${c.emoji} ${c.label}`;
+        $('rc-worry').textContent = z ? `${z.emoji} ${z.name}` : '今日の運勢';
+      } else {
+        $('rc-genre').textContent = `${c.emoji} ${c.label}`;
+        $('rc-worry').textContent = w ? w.label : '今日の運勢';
+      }
+      
       $('rc-gal').textContent = `${g.emoji} ${g.name}`;
       $('rc-rank').textContent = r.rank || '';
       $('rc-title').textContent = r.title || '';
@@ -633,8 +726,8 @@
       $('rc-code').textContent = `GAL-${c.id.toUpperCase()}-${no}`;
       $('demo-note').classList.toggle('hidden', !demo);
 
-      setNav(4);
-      show('view-4');
+      setNav(5);
+      show('view-5');
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
       // 発券アニメーション
@@ -661,12 +754,16 @@
 
     /* ---------- イベント ---------- */
     document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.back))));
+    $('back-from-step4').addEventListener('click', () => {
+      const backTo = state.fortuneType === 'daily' ? 3.5 : 3;
+      go(backTo);
+    });
     $('run-btn').addEventListener('click', runFortune);
     $('retry-btn').addEventListener('click', runFortune);
     $('start-btn').addEventListener('click', () => go(1));
     $('print-btn').addEventListener('click', () => window.print());
     $('restart-btn').addEventListener('click', () => {
-      state.category = state.worry = state.gal = null;
+      state.category = state.worry = state.gal = state.fortuneType = state.zodiac = null;
       show('view-0');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });

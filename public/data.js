@@ -175,3 +175,19 @@ export const LUCKY_ITEMS = {
 };
 
 export const luckyItemsFor = (categoryId) => [...(LUCKY_ITEMS[categoryId] || []), ...LUCKY_ITEMS.common];
+
+// 12星座のデータ
+export const ZODIAC_SIGNS = [
+  { id: 'aries', name: '牡羊座', emoji: '♈', date: '3月21日〜4月19日' },
+  { id: 'taurus', name: '牡牛座', emoji: '♉', date: '4月20日〜5月20日' },
+  { id: 'gemini', name: '双子座', emoji: '♊', date: '5月21日〜6月20日' },
+  { id: 'cancer', name: '蟹座', emoji: '♋', date: '6月21日〜7月22日' },
+  { id: 'leo', name: '獅子座', emoji: '♌', date: '7月23日〜8月22日' },
+  { id: 'virgo', name: '乙女座', emoji: '♍', date: '8月23日〜9月22日' },
+  { id: 'libra', name: '天秤座', emoji: '♎', date: '9月23日〜10月22日' },
+  { id: 'scorpio', name: '蠍座', emoji: '♏', date: '10月23日〜11月21日' },
+  { id: 'sagittarius', name: '射手座', emoji: '♐', date: '11月22日〜12月21日' },
+  { id: 'capricorn', name: '山羊座', emoji: '♑', date: '12月22日〜1月19日' },
+  { id: 'aquarius', name: '水瓶座', emoji: '♒', date: '1月20日〜2月18日' },
+  { id: 'pisces', name: '魚座', emoji: '♓', date: '2月19日〜3月20日' },
+];

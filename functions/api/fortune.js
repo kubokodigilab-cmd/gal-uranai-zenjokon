@@ -52,17 +52,34 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'リクエストの形がヘンかも…' }, 400);
   }
 
-  const category = CATEGORIES.find((c) => c.id === body?.category);
-  const worry = category?.worries.find((w) => w.id === body?.worry);
+  const fortuneType = body?.fortuneType || 'worry'; // デフォルトは悩み占い
+  const zodiac = body?.zodiac; // 一日の占い用（12星座）
   const gal = GALS.find((g) => g.id === body?.gal);
   const persona = gal && PERSONAS[gal.id];
-  if (!category || !worry || !gal || !persona) {
-    return json({ error: '悩みかギャルタイプがうまく選ばれてないみたい…最初からやってみて🙏' }, 400);
-  }
-
+  
   const today = new Date().toLocaleDateString('ja-JP', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long',
   });
+  
+  let category, worry, items;
+  
+  if (fortuneType === 'daily') {
+    // 一日の占い
+    if (!gal || !persona || !zodiac) {
+      return json({ error: 'ギャルか星座がうまく選ばれてないみたい…最初からやってみて🙏' }, 400);
+    }
+    // 一日の占いの場合はランダムにカテゴリーを選ぶ
+    category = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
+    items = luckyItemsFor(category.id).sort(() => Math.random() - 0.5);
+  } else {
+    // 悩み占い
+    category = CATEGORIES.find((c) => c.id === body?.category);
+    worry = category?.worries.find((w) => w.id === body?.worry);
+    if (!category || !worry || !gal || !persona) {
+      return json({ error: '悩みかギャルタイプがうまく選ばれてないみたい…最初からやってみて🙏' }, 400);
+    }
+    items = luckyItemsFor(category.id).sort(() => Math.random() - 0.5);
+  }
 
   const systemPrompt = [
     'あなたはエンタメ占いアプリ「ギャル占い」の占い師ギャルです。',
@@ -76,17 +93,24 @@ export async function onRequestPost({ request, env }) {
     '- 指定のJSONスキーマに従って出力する。',
   ].join('\n');
 
-  // 候補は毎回シャッフルして、いつも先頭のものばかり選ばれるのを防ぐ
-  const items = luckyItemsFor(category.id).sort(() => Math.random() - 0.5);
+  let userPrompt;
+  if (fortuneType === 'daily') {
+    userPrompt = [
+      `今日は${today}。ジャンルは「${category.label}」。占われた人の星座は「${zodiac}」。`,
+      '今日一日の全体的な運勢を占ってね！ポジティブで、読んだ人が今日を過ごしたくなるような運勢をお願い！',
+      `ラッキーアイテムの候補リスト：${items.join('／')}`,
+      `（占い番号: ${crypto.randomUUID().slice(0, 8)}）`,
+    ].join('\n');
+  } else {
+    userPrompt = [
+      `今日は${today}。悩みのジャンルは「${category.label}」、具体的には「${worry.label}」。`,
+      'この悩みにピンポイントで寄り添って、今日の運勢を占って！',
+      `ラッキーアイテムの候補リスト：${items.join('／')}`,
+      `（占い番号: ${crypto.randomUUID().slice(0, 8)}）`,
+    ].join('\n');
+  }
 
-  const userPrompt = [
-    `今日は${today}。悩みのジャンルは「${category.label}」、具体的には「${worry.label}」。`,
-    'この悩みにピンポイントで寄り添って、今日の運勢を占って！',
-    `ラッキーアイテムの候補リスト：${items.join('／')}`,
-    `（占い番号: ${crypto.randomUUID().slice(0, 8)}）`,
-  ].join('\n');
-
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   let apiRes;
