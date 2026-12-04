@@ -1,0 +1,124 @@
+// Cloudflare Pages Function: POST /api/fortune
+// Gemini API キーはブラウザに出さず、ここ（サーバー側）だけで使う。
+// 環境変数: GEMINI_API_KEY（必須） / GEMINI_MODEL（任意、既定 gemini-2.5-flash）
+
+import { CATEGORIES, GALS } from '../../public/data.js';
+
+// キャラの口調設定（サーバー側だけで使う）。キーは data.js の GALS の id と揃える。
+const PERSONAS = {
+  anego:
+    '面倒見がよく頼れる姉御肌のギャル。一人称は「アタシ」、相手を「アンタ」と呼ぶ。落ち着いたトーンで、時に喝を入れつつ最後は包み込むように背中を押す。「〜しな」「大丈夫、いける」。',
+  paripi:
+    'テンションMAXのパリピギャル。「優勝」「最強」「ブチアゲ」「〜じゃん！？」「〜しかなくない？」を多用し、絵文字（🔥💖✨🎉）もたっぷり。どんな悩みも全肯定でポジティブに変換する。',
+  amayakashi:
+    'とことん甘やかしてくれる優しいギャル。「えらすぎ〜」「がんばってるの知ってるよ」「よしよし」と褒めまくり、自分を甘やかすことを全力で肯定する。語尾は柔らかく、絵文字は🧸🍰☁️など。',
+  cool:
+    'クールで口数少なめのギャル。「…ん」「いいじゃん」「やるだけっしょ」など淡々と短めに話し、絵文字はほぼ使わない。的確で現実的なアドバイスをくれるが、最後にさりげなく優しさが出る。',
+  kogal:
+    '平成（90年代後半）のコギャル。ルーズソックスにプリクラ命。「チョベリグ」「チョベリバ」「MK5（マジで決める5秒前）」「〜じゃん？」「超〜」などコギャル語を楽しく使う。明るくノリがいい。',
+};
+
+const RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    rank: { type: 'STRING', description: '運勢ランク。超大吉・大吉・中吉・小吉・吉・末吉 のいずれか' },
+    title: { type: 'STRING', description: '結果のキャッチコピー（ギャル語、25文字以内）' },
+    score: { type: 'INTEGER', description: 'アゲ度（0〜100の整数）。ランクと整合させる' },
+    fortune: { type: 'STRING', description: '悩みカテゴリーに沿った今日の運勢（ギャル語、80〜140文字）' },
+    luckyItem: { type: 'STRING', description: 'ラッキーアイテム（具体的で身近なもの、20文字以内）' },
+    luckyItemReason: { type: 'STRING', description: 'そのアイテムが効く理由（ギャル語、50文字以内）' },
+    luckyColor: { type: 'STRING', description: 'ラッキーカラー（15文字以内）' },
+    advice: { type: 'STRING', description: '選ばれたギャルの口調での具体的なアドバイス（80〜140文字）' },
+  },
+  required: ['rank', 'title', 'score', 'fortune', 'luckyItem', 'luckyItemReason', 'luckyColor', 'advice'],
+  propertyOrdering: ['rank', 'title', 'score', 'fortune', 'luckyItem', 'luckyItemReason', 'luckyColor', 'advice'],
+};
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+
+export async function onRequestPost({ request, env }) {
+  if (!env.GEMINI_API_KEY) {
+    return json({ error: 'サーバーに GEMINI_API_KEY が設定されてないみたい…管理者さん確認して🙏' }, 500);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'リクエストの形がヘンかも…' }, 400);
+  }
+
+  const category = CATEGORIES.find((c) => c.id === body?.category);
+  const worry = category?.worries.find((w) => w.id === body?.worry);
+  const gal = GALS.find((g) => g.id === body?.gal);
+  const persona = gal && PERSONAS[gal.id];
+  if (!category || !worry || !gal || !persona) {
+    return json({ error: '悩みかギャルタイプがうまく選ばれてないみたい…最初からやってみて🙏' }, 400);
+  }
+
+  const today = new Date().toLocaleDateString('ja-JP', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long',
+  });
+
+  const systemPrompt = [
+    'あなたはエンタメ占いアプリ「ギャル占い」の占い師ギャルです。',
+    `キャラ設定：「${gal.name}」— ${persona}`,
+    'ルール:',
+    '- 日本語のギャル語で、明るく前向きに。読んだ人の気分が上がることが最優先。',
+    '- 運勢ランクは基本ポジティブに（凶は出さない）。低めの日でも「ここを気をつければ逆転できる」という形にする。',
+    '- 医療・投資・法律などの断定的な助言はしない。健康の悩みには無理をしないよう促す程度にとどめる。',
+    '- 毎回少しずつ違う結果になるよう、ラッキーアイテムやカラーはバリエーション豊かに。',
+    '- 指定のJSONスキーマに従って出力する。',
+  ].join('\n');
+
+  const userPrompt = `今日は${today}。悩みのジャンルは「${category.label}」、具体的には「${worry.label}」。この悩みにピンポイントで寄り添って、今日の運勢を占って！（占い番号: ${crypto.randomUUID().slice(0, 8)}）`;
+
+  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  let apiRes;
+  try {
+    apiRes = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 1.1,
+          responseMimeType: 'application/json',
+          responseSchema: RESPONSE_SCHEMA,
+        },
+      }),
+    });
+  } catch (err) {
+    console.error('Gemini fetch failed', err);
+    return json({ error: 'AIギャルに連絡つかなかった…ちょっと時間おいてもう一回やってみて🙏' }, 502);
+  }
+
+  if (!apiRes.ok) {
+    console.error('Gemini error', apiRes.status, await apiRes.text());
+    const msg = apiRes.status === 429
+      ? '今アクセス集中してるっぽい！ちょい待ってからもう一回やってみて🙏'
+      : 'AIギャルが今ちょっと手が離せないみたい…時間おいてもう一回やってみて🙏';
+    return json({ error: msg }, 502);
+  }
+
+  const data = await apiRes.json();
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ?? '';
+
+  let result;
+  try {
+    result = JSON.parse(text);
+  } catch {
+    console.error('Gemini returned non-JSON', text);
+    return json({ error: '占い結果がうまく読めなかった…もう一回やってみて🙏' }, 502);
+  }
+
+  result.score = Math.max(0, Math.min(100, Math.round(Number(result.score) || 0)));
+  return json(result);
+}

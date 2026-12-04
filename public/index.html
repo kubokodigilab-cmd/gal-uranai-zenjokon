@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ギャル占い</title>
+  <meta name="description" content="悩みとギャルを選ぶだけ。AIギャルがあなたの運勢をレシートで発券してくれる占いアプリ。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: {
+        gal: ['"M PLUS Rounded 1c"', 'system-ui', 'sans-serif'],
+        dot: ['"DotGothic16"', 'ui-monospace', 'monospace'],
+      } } }
+    };
+  </script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .sparkle-bg {
+      background:
+        radial-gradient(circle at 15% 20%, rgba(255,255,255,.7) 0 2px, transparent 3px),
+        radial-gradient(circle at 80% 10%, rgba(255,255,255,.8) 0 2px, transparent 3px),
+        radial-gradient(circle at 60% 70%, rgba(255,255,255,.6) 0 1.5px, transparent 3px),
+        radial-gradient(circle at 30% 85%, rgba(255,255,255,.7) 0 2px, transparent 3px),
+        linear-gradient(135deg, #fbcfe8 0%, #f5d0fe 45%, #fde68a 100%);
+      background-attachment: fixed;
+    }
+    .glitter-text {
+      background: linear-gradient(90deg, #ec4899, #a855f7, #f59e0b, #ec4899);
+      background-size: 300% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: glitter 6s linear infinite;
+    }
+    @keyframes glitter { to { background-position: 300% 0; } }
+
+    /* 選択肢 */
+    .option { transition: transform .15s, background-color .15s, box-shadow .15s; }
+    .option[aria-pressed="true"] { outline: 3px solid #ec4899; outline-offset: 2px; background: #fff; transform: translateY(-2px); }
+    .pop-in { animation: pop .35s cubic-bezier(.2,1.4,.4,1) both; }
+    @keyframes pop { from { opacity: 0; transform: scale(.92) translateY(8px); } to { opacity: 1; transform: none; } }
+    .slide-in { animation: slide .3s ease-out both; }
+    @keyframes slide { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+    /* プログレスナビ */
+    .nav-track { background: rgba(255,255,255,.6); }
+    .nav-fill { background: linear-gradient(90deg, #f472b6, #c084fc, #fbbf24); transition: width .5s cubic-bezier(.4,1.3,.5,1); }
+    .nav-node { transition: transform .3s, background-color .3s, color .3s, box-shadow .3s; }
+    .nav-node[data-state="current"] { transform: scale(1.15); animation: heartbeat 1.6s ease-in-out infinite; }
+    @keyframes heartbeat { 0%,100% { transform: scale(1.15); } 50% { transform: scale(1.25); } }
+
+    /* レシート */
+    .printer-slot { background: linear-gradient(#334155, #0f172a); }
+    .receipt-clip { overflow: hidden; }
+    .receipt {
+      --zig: 16px;
+      -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--zig) 100%;
+              mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--zig) 100%;
+      background: #fffdf8;
+      background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.015) 0 1px, transparent 1px 3px);
+    }
+    .receipt.printing { animation: print 2.4s steps(26, end) both; }
+    @keyframes print { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+    .rule-dash { border-top: 2px dashed #cbd5e1; }
+    .rule-double { border-top: 4px double #94a3b8; }
+    .barcode {
+      height: 44px;
+      background: repeating-linear-gradient(90deg,
+        #1e293b 0 2px, transparent 2px 4px, #1e293b 4px 5px, transparent 5px 8px,
+        #1e293b 8px 11px, transparent 11px 12px, #1e293b 12px 13px, transparent 13px 16px);
+    }
+    /* トップ画像から顔を切り抜いたアバター */
+    .avatar {
+      display: inline-block; border-radius: 9999px; border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(236,72,153,.35);
+      background-image: url(img/top.jpg); background-repeat: no-repeat;
+      background-color: #fbcfe8;
+    }
+    /* ギャル全身イラスト */
+    .gal-frame { background: radial-gradient(circle at 50% 35%, #fff 0 55%, #fdf2f8 100%); }
+    .gal-img { mix-blend-mode: multiply; transition: transform .35s ease; transform-origin: 50% 20%; }
+    .option:hover .gal-img, .option[aria-pressed="true"] .gal-img { transform: scale(1.04); }
+    .start-btn { animation: nudge 2.4s ease-in-out infinite; }
+    @keyframes nudge { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+    .ball { animation: float 1.6s ease-in-out infinite; }
+    @keyframes float { 50% { transform: translateY(-10px) rotate(8deg); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .gal-img { transition: none; }
+      .glitter-text, .pop-in, .slide-in, .ball, .start-btn, .receipt.printing, .nav-node[data-state="current"] { animation: none; }
+    }
+  </style>
+</head>
+<body class="font-gal sparkle-bg min-h-screen text-slate-800">
+  <main class="mx-auto max-w-xl px-4 pb-16 pt-6">
+    <!-- トップ画面 -->
+    <section id="view-0" class="view" aria-labelledby="h-0">
+      <h1 id="h-0" class="sr-only">ギャル占い — ポジティブ足りてる？</h1>
+      <img src="img/top.jpg" width="1360" height="768"
+        alt="5人のギャルと「あなたの悩みをサクッと解決 ポジティブ足りてる↑」のタイトル"
+        class="pop-in w-full rounded-3xl border-4 border-white shadow-2xl shadow-pink-300/60">
+      <p class="mt-5 text-center text-sm font-bold text-slate-600">
+        5人のギャルから1人選んで、悩みを占ってもらお💖<br>結果はレシートで発券されるよ🧾
+      </p>
+      <button id="start-btn" type="button"
+        class="start-btn mx-auto mt-5 block w-full max-w-sm rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 px-6 py-5 text-2xl font-extrabold text-white shadow-xl shadow-pink-300/60 transition hover:scale-[1.03] active:scale-95">
+        🔮 占う
+      </button>
+    </section>
+
+    <header id="chrome-header" class="hidden text-center">
+      <p class="text-xs font-bold tracking-widest text-pink-500">✨ AI GAL FORTUNE ✨</p>
+      <p class="glitter-text mt-1 text-4xl font-extrabold sm:text-5xl">ギャル占い</p>
+    </header>
+
+    <!-- プログレスナビ -->
+    <nav id="chrome-nav" class="mt-5 hidden" aria-label="進み具合">
+      <div class="relative mx-auto max-w-md px-5">
+        <div class="nav-track absolute left-9 right-9 top-5 h-2 rounded-full"></div>
+        <div class="absolute left-9 right-9 top-5 h-2">
+          <div id="nav-fill" class="nav-fill h-full rounded-full" style="width:0%"></div>
+        </div>
+        <ol id="nav" class="relative flex justify-between">
+          <li class="flex w-12 flex-col items-center gap-1" data-step="1">
+            <span class="nav-node grid h-12 w-12 place-items-center rounded-full border-4 border-white font-dot text-sm shadow-md">1</span>
+            <span class="nav-label whitespace-nowrap font-dot text-[11px]">STEP 1</span>
+          </li>
+          <li class="flex w-12 flex-col items-center gap-1" data-step="2">
+            <span class="nav-node grid h-12 w-12 place-items-center rounded-full border-4 border-white font-dot text-sm shadow-md">2</span>
+            <span class="nav-label whitespace-nowrap font-dot text-[11px]">STEP 2</span>
+          </li>
+          <li class="flex w-12 flex-col items-center gap-1" data-step="3">
+            <span class="nav-node grid h-12 w-12 place-items-center rounded-full border-4 border-white font-dot text-sm shadow-md">3</span>
+            <span class="nav-label whitespace-nowrap font-dot text-[11px]">STEP 3</span>
+          </li>
+          <li class="flex w-12 flex-col items-center gap-1" data-step="4">
+            <span class="nav-node grid h-12 w-12 place-items-center rounded-full border-4 border-white text-lg shadow-md">🧾</span>
+            <span class="nav-label whitespace-nowrap font-dot text-[11px]">結果</span>
+          </li>
+        </ol>
+      </div>
+    </nav>
+
+    <!-- STEP 1: ギャル -->
+    <section id="view-1" class="view mt-7 hidden" aria-labelledby="h-1">
+      <p class="text-center font-dot text-xs text-pink-500">STEP 1</p>
+      <h2 id="h-1" class="text-center text-xl font-extrabold">占ってほしいギャルを選んで！</h2>
+      <div id="gal-list" class="mt-5 grid grid-cols-2 gap-3"></div>
+      <button type="button" data-back="0"
+        class="mt-6 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← トップに戻る</button>
+    </section>
+
+    <!-- STEP 2: ジャンル -->
+    <section id="view-2" class="view mt-7 hidden" aria-labelledby="h-2">
+      <p class="text-center font-dot text-xs text-pink-500">STEP 2</p>
+      <h2 id="h-2" class="text-center text-xl font-extrabold">悩みのジャンルは？</h2>
+      <p id="step2-gal" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
+      <div id="category-list" class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3"></div>
+      <button type="button" data-back="1"
+        class="mt-6 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← 戻る</button>
+    </section>
+
+    <!-- STEP 3: 具体的な悩み -->
+    <section id="view-3" class="view mt-7 hidden" aria-labelledby="h-3">
+      <p class="text-center font-dot text-xs text-pink-500">STEP 3</p>
+      <h2 id="h-3" class="text-center text-xl font-extrabold">具体的にはどんな感じ？</h2>
+      <p id="step3-genre" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
+      <div id="worry-list" class="mt-5 grid gap-3"></div>
+
+      <div id="run-area" class="mt-6 hidden">
+        <div class="flex items-center gap-3 rounded-2xl bg-white/80 px-4 py-3 shadow-sm">
+          <span id="run-avatar" class="avatar h-14 w-14 shrink-0" aria-hidden="true"></span>
+          <p id="gal-sample" class="text-sm font-bold text-pink-700"></p>
+        </div>
+        <button id="run-btn" type="button"
+          class="mt-4 w-full rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 px-6 py-4 text-xl font-extrabold text-white shadow-xl shadow-pink-300/60 transition hover:scale-[1.02] active:scale-95">
+          🔮 今すぐ占う！
+        </button>
+      </div>
+      <button type="button" data-back="2"
+        class="mt-4 w-full rounded-full bg-white/70 px-6 py-3 text-sm font-extrabold text-pink-600 shadow-sm transition hover:bg-white">← 戻る</button>
+    </section>
+
+    <!-- 読み込み中 -->
+    <section id="view-loading" class="view mt-12 hidden text-center" aria-live="polite">
+      <div class="ball mx-auto text-6xl" aria-hidden="true">🔮</div>
+      <p id="loading-text" class="mt-4 font-extrabold text-pink-600">ギャルが星読み中…✨</p>
+    </section>
+
+    <!-- STEP 4: 結果レシート -->
+    <section id="view-4" class="view mt-7 hidden" aria-labelledby="h-4">
+      <h2 id="h-4" class="sr-only">占い結果</h2>
+      <div class="mx-auto max-w-sm">
+        <!-- 発券機 -->
+        <div class="printer-slot relative z-10 mx-auto flex h-10 items-center justify-center rounded-2xl px-4 shadow-lg">
+          <div class="h-2 w-full rounded-full bg-black/70 shadow-inner"></div>
+          <span id="printer-led" class="absolute right-3 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+        </div>
+        <div class="receipt-clip -mt-5 px-3 pt-5">
+          <article id="receipt" class="receipt px-5 pb-10 pt-6 font-dot text-[13px] leading-relaxed text-slate-800 shadow-xl">
+            <div class="text-center">
+              <p class="text-xs tracking-[.3em]">✦ GAL URANAI ✦</p>
+              <p class="mt-1 text-2xl">ギャル占い</p>
+              <p class="text-[11px] text-slate-500">運勢発券所</p>
+            </div>
+            <div class="mt-3 flex justify-between text-[11px] text-slate-500">
+              <span id="rc-date"></span><span id="rc-no"></span>
+            </div>
+            <div class="rule-dash my-3"></div>
+
+            <dl class="space-y-1">
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">ジャンル</dt><dd id="rc-genre" class="text-right"></dd></div>
+              <div class="flex justify-between gap-3"><dt class="shrink-0 text-slate-500">お悩み</dt><dd id="rc-worry" class="text-right"></dd></div>
+              <div class="flex justify-between gap-3"><dt class="shrink-0 text-slate-500">担当</dt><dd id="rc-gal" class="text-right"></dd></div>
+            </dl>
+            <div class="rule-double my-3"></div>
+
+            <div class="text-center">
+              <p class="text-[11px] text-slate-500">本日の運勢</p>
+              <p id="rc-rank" class="text-4xl text-pink-600"></p>
+              <p id="rc-title" class="mt-1 font-gal text-sm font-extrabold"></p>
+              <p class="mt-2 text-[11px] text-slate-500">アゲ度</p>
+              <p id="rc-meter" class="tracking-tight text-pink-500" aria-hidden="true"></p>
+              <p id="rc-score" class="text-sm"></p>
+            </div>
+            <div class="rule-dash my-3"></div>
+
+            <p class="text-[11px] text-slate-500">■ 今日の運勢</p>
+            <p id="rc-fortune" class="mt-1 font-gal text-sm"></p>
+            <div class="rule-dash my-3"></div>
+
+            <div class="flex justify-between gap-3">
+              <span class="text-[11px] text-slate-500">LUCKY ITEM</span><span>×1</span>
+            </div>
+            <p id="rc-item" class="text-lg"></p>
+            <p id="rc-item-reason" class="font-gal text-xs text-slate-600"></p>
+            <div class="mt-2 flex justify-between gap-3">
+              <span class="shrink-0 text-[11px] text-slate-500">LUCKY COLOR</span><span id="rc-color" class="text-right"></span>
+            </div>
+            <div class="rule-dash my-3"></div>
+
+            <p class="text-[11px] text-slate-500">■ ギャルからのひとこと</p>
+            <div class="mt-1 flex items-start gap-2">
+              <span id="rc-gal-emoji" class="text-2xl" aria-hidden="true"></span>
+              <p id="rc-advice" class="font-gal text-sm font-bold"></p>
+            </div>
+            <div class="rule-double my-3"></div>
+
+            <div class="flex items-baseline justify-between text-base">
+              <span>合計アゲ度</span><span id="rc-total" class="text-xl text-pink-600"></span>
+            </div>
+            <p class="text-right text-[11px] text-slate-500">(うち運気 100%)</p>
+
+            <div class="barcode mx-auto mt-4 w-4/5" aria-hidden="true"></div>
+            <p id="rc-code" class="text-center text-[11px] tracking-[.3em]"></p>
+            <p class="mt-3 text-center text-xs">またのご来店 お待ちしてま〜す💖</p>
+            <p id="demo-note" class="mt-3 hidden text-center font-gal text-[10px] text-slate-400">
+              ※ローカル確認用のデモ結果（/api/fortune なし）
+            </p>
+          </article>
+        </div>
+      </div>
+
+      <div class="mx-auto mt-6 grid max-w-sm gap-3">
+        <button id="restart-btn" type="button"
+          class="w-full rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 px-6 py-4 text-lg font-extrabold text-white shadow-xl shadow-pink-300/60 transition hover:scale-[1.02] active:scale-95">
+          🔁 最初からやり直す
+        </button>
+        <a id="share-btn" target="_blank" rel="noopener"
+          class="w-full rounded-full bg-slate-900 px-6 py-3 text-center font-extrabold text-white transition hover:scale-[1.02]">𝕏 で結果をシェア</a>
+      </div>
+    </section>
+
+    <!-- エラー -->
+    <section id="view-error" class="view mt-10 hidden text-center" role="alert">
+      <div class="text-5xl" aria-hidden="true">🥲</div>
+      <p id="error-text" class="mt-3 font-bold text-slate-700"></p>
+      <button id="retry-btn" type="button"
+        class="mt-5 rounded-full bg-pink-500 px-8 py-3 font-extrabold text-white shadow-lg transition hover:scale-[1.02]">もう一回トライ</button>
+      <button type="button" data-back="3" class="mt-3 block w-full text-sm font-bold text-pink-600">← 悩み選びに戻る</button>
+    </section>
+
+    <footer class="mt-12 text-center text-xs text-slate-500">
+      占いはエンタメだよ🫶 結果はAIが生成しています。
+    </footer>
+  </main>
+
+  <script type="module">
+    import { CATEGORIES, GALS } from './data.js';
+
+    const LOADING_LINES = [
+      'ギャルが星読み中…✨', 'タロット、シャッフルしてる〜🃏', 'ネイル乾かしながら占ってる💅',
+      '運気の波、キャッチ中🌊', 'レシート用紙セット中🧾', 'もうちょいで発券するよ〜💖',
+    ];
+
+    const state = { category: null, worry: null, gal: null };
+    const $ = (id) => document.getElementById(id);
+    const byId = (list, id) => list.find((x) => x.id === id);
+    const cat = () => byId(CATEGORIES, state.category);
+    const worry = () => cat()?.worries.find((w) => w.id === state.worry);
+    const gal = () => byId(GALS, state.gal);
+
+    function el(tag, className, text) {
+      const e = document.createElement(tag);
+      if (className) e.className = className;
+      if (text != null) e.textContent = text;
+      return e;
+    }
+
+    function option({ className, children, pressed, onClick }) {
+      const b = el('button', 'option rounded-3xl bg-white/80 shadow-md shadow-pink-200/50 backdrop-blur hover:-translate-y-0.5 hover:bg-white ' + className);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(!!pressed));
+      b.append(...children);
+      b.addEventListener('click', () => {
+        b.parentElement.querySelectorAll('.option').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+        onClick();
+      });
+      return b;
+    }
+
+    /* ---------- トップ画像から顔を切り抜く（画像 1360×768 上の顔の中心） ---------- */
+    const FACES = {
+      anego:      { x: 200,  y: 150 },
+      paripi:     { x: 400,  y: 150 },
+      kogal:      { x: 652,  y: 150 },
+      amayakashi: { x: 950,  y: 168 },
+      cool:       { x: 1186, y: 152 },
+    };
+    function avatar(galId, size, extra = '') {
+      const a = el('span', 'avatar shrink-0 ' + extra);
+      a.setAttribute('aria-hidden', 'true');
+      paintAvatar(a, galId, size);
+      return a;
+    }
+    function paintAvatar(a, galId, size) {
+      const f = FACES[galId];
+      const k = size / 150; // 顔まわり約150pxを枠に収める
+      Object.assign(a.style, {
+        width: size + 'px', height: size + 'px',
+        backgroundSize: `${1360 * k}px ${768 * k}px`,
+        backgroundPosition: `${-(f.x * k - size / 2)}px ${-(f.y * k - size / 2)}px`,
+      });
+    }
+
+    /* ---------- 各ステップの描画 ---------- */
+    // STEP 1: ギャル（選ぶと自動でSTEP 2へ）
+    function renderGals() {
+      const odd = GALS.length % 2 === 1;
+      $('gal-list').replaceChildren(...GALS.map((g, i) => {
+        const wide = odd && i === GALS.length - 1; // 5つ目は横幅いっぱい
+        // 全身イラスト
+        const frame = el('span', 'gal-frame relative block overflow-hidden rounded-2xl bg-white ' + (wide ? 'w-2/5 shrink-0' : 'w-full'));
+        const img = el('img', 'gal-img aspect-[2/3] h-auto w-full object-contain');
+        Object.assign(img, { src: `img/gal-${g.id}.webp`, alt: '', width: 832, height: 1248, loading: 'lazy', decoding: 'async' });
+        frame.append(img);
+        // 名前と説明
+        const text = el('span', wide ? 'flex flex-1 flex-col text-left' : 'flex flex-col items-center px-1 text-center');
+        text.append(
+          el('span', 'font-extrabold leading-tight', `${g.emoji} ${g.name}`),
+          el('span', 'mt-1 text-xs text-slate-500', g.catch),
+        );
+        if (wide) text.append(el('span', 'mt-3 rounded-xl bg-pink-50 px-3 py-2 text-xs font-bold text-pink-700', g.sample));
+        return option({
+          className: wide
+            ? 'col-span-2 flex items-center gap-4 p-3'
+            : 'flex flex-col items-stretch gap-2 p-2 pb-4',
+          pressed: g.id === state.gal,
+          children: [frame, text],
+          onClick: () => { state.gal = g.id; setTimeout(() => go(2), 220); },
+        });
+      }));
+    }
+
+    // STEP 2: ジャンル（選ぶと自動でSTEP 3へ）
+    function renderCategories() {
+      const g = gal();
+      $('step2-gal').textContent = `担当：${g.emoji} ${g.name}`;
+      $('category-list').replaceChildren(...CATEGORIES.map((c) => option({
+        className: 'flex flex-col items-center gap-1 p-4 text-center',
+        pressed: c.id === state.category,
+        children: [el('span', 'text-3xl', c.emoji), el('span', 'font-extrabold', c.label), el('span', 'text-xs text-slate-500', c.desc)],
+        onClick: () => {
+          if (state.category !== c.id) state.worry = null;
+          state.category = c.id;
+          setTimeout(() => go(3), 180);
+        },
+      })));
+    }
+
+    // STEP 3: 具体的な悩み（選ぶと「今すぐ占う！」が出現）
+    function renderWorries() {
+      const c = cat();
+      $('step3-genre').textContent = `${c.emoji} ${c.label}`;
+      $('worry-list').replaceChildren(...c.worries.map((w, i) => {
+        const b = option({
+          className: 'slide-in flex items-center gap-3 px-5 py-4 text-left',
+          pressed: w.id === state.worry,
+          children: [el('span', 'text-xl text-pink-400', '♡'), el('span', 'font-extrabold', w.label)],
+          onClick: () => { state.worry = w.id; showRunArea(); },
+        });
+        b.style.animationDelay = `${i * 50}ms`;
+        return b;
+      }));
+      state.worry ? showRunArea(false) : $('run-area').classList.add('hidden');
+    }
+
+    function showRunArea(animate = true) {
+      const area = $('run-area'), g = gal();
+      paintAvatar($('run-avatar'), g.id, 56);
+      $('gal-sample').textContent = g.sample;
+      const wasHidden = area.classList.contains('hidden');
+      area.classList.remove('hidden');
+      if (animate && wasHidden) {
+        area.classList.remove('pop-in'); void area.offsetWidth; area.classList.add('pop-in');
+        area.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    /* ---------- 画面切り替え ---------- */
+    let loadingTimer = null;
+    function show(viewId) {
+      document.querySelectorAll('.view').forEach((v) => v.classList.toggle('hidden', v.id !== viewId));
+      const top = viewId === 'view-0';
+      $('chrome-header').classList.toggle('hidden', top);
+      $('chrome-nav').classList.toggle('hidden', top);
+      clearInterval(loadingTimer);
+    }
+
+    function setNav(step) {
+      $('nav-fill').style.width = `${(Math.max(step - 1, 0) / 3) * 100}%`;
+      document.querySelectorAll('#nav li').forEach((li) => {
+        const n = Number(li.dataset.step);
+        const node = li.querySelector('.nav-node'), label = li.querySelector('.nav-label');
+        const s = n < step ? 'done' : n === step ? 'current' : 'todo';
+        node.dataset.state = s;
+        node.className = 'nav-node grid h-12 w-12 place-items-center rounded-full border-4 border-white shadow-md ' +
+          (n === 4 ? 'text-lg ' : 'font-dot text-sm ') +
+          (s === 'current' ? 'bg-pink-500 text-white shadow-pink-300'
+            : s === 'done' ? 'bg-pink-200 text-pink-600' : 'bg-white/70 text-slate-400');
+        if (n !== 4) node.textContent = s === 'done' ? '♥' : String(n);
+        label.className = 'nav-label whitespace-nowrap font-dot text-[11px] ' + (s === 'todo' ? 'text-slate-400' : 'text-pink-600');
+        if (s === 'current') li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      });
+    }
+
+    function go(step) {
+      if (step === 1) renderGals();
+      if (step === 2) renderCategories();
+      if (step === 3) renderWorries();
+      setNav(step);
+      show('view-' + step);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function startLoading() {
+      setNav(4);
+      show('view-loading');
+      let i = 0;
+      $('loading-text').textContent = LOADING_LINES[0];
+      loadingTimer = setInterval(() => {
+        i = (i + 1) % LOADING_LINES.length;
+        $('loading-text').textContent = LOADING_LINES[i];
+      }, 1400);
+    }
+
+    /* ---------- 占い実行 ---------- */
+    const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+    async function runFortune() {
+      startLoading();
+      try {
+        const res = await fetch('/api/fortune', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ category: state.category, worry: state.worry, gal: state.gal }),
+        });
+        let data, demo = false;
+        if (isLocal && (res.status === 404 || res.status === 405 || res.status === 501)) {
+          // 静的サーバーでの見た目確認用（Functions が動いていない時だけ）
+          await new Promise((r) => setTimeout(r, 1200));
+          data = demoResult();
+          demo = true;
+        } else {
+          data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || `エラーが起きちゃった（${res.status}）`);
+        }
+        renderReceipt(data, demo);
+      } catch (err) {
+        setNav(3);
+        $('error-text').textContent = err.message || '通信エラーかも…電波いいとこでもう一回やってみて🙏';
+        show('view-error');
+      }
+    }
+
+    function renderReceipt(r, demo) {
+      const c = cat(), w = worry(), g = gal();
+      const score = Math.max(0, Math.min(100, Math.round(Number(r.score) || 0)));
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const no = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+
+      $('rc-date').textContent = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      $('rc-no').textContent = `No.${no}`;
+      $('rc-genre').textContent = `${c.emoji} ${c.label}`;
+      $('rc-worry').textContent = w.label;
+      $('rc-gal').textContent = `${g.emoji} ${g.name}`;
+      $('rc-rank').textContent = r.rank || '';
+      $('rc-title').textContent = r.title || '';
+      const filled = Math.round(score / 10);
+      $('rc-meter').textContent = '★'.repeat(filled) + '☆'.repeat(10 - filled);
+      $('rc-score').textContent = `${score} / 100`;
+      $('rc-fortune').textContent = r.fortune || '';
+      $('rc-item').textContent = r.luckyItem || '';
+      $('rc-item-reason').textContent = r.luckyItemReason || '';
+      $('rc-color').textContent = r.luckyColor || '';
+      $('rc-gal-emoji').textContent = g.emoji;
+      $('rc-advice').textContent = r.advice || '';
+      $('rc-total').textContent = `${score} pt`;
+      $('rc-code').textContent = `GAL-${c.id.toUpperCase()}-${no}`;
+      $('demo-note').classList.toggle('hidden', !demo);
+
+      const text = `【ギャル占い🧾】${c.label}運は「${r.rank}」💖\nアゲ度 ${score}pt／ラッキーアイテムは${r.luckyItem}！\n${g.name}「${(r.advice || '').slice(0, 50)}」`;
+      $('share-btn').href = 'https://twitter.com/intent/tweet?' + new URLSearchParams({ text, url: location.origin }).toString();
+
+      setNav(4);
+      show('view-4');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // 発券アニメーション
+      const receipt = $('receipt'), led = $('printer-led');
+      receipt.classList.remove('printing'); void receipt.offsetWidth; receipt.classList.add('printing');
+      led.className = 'absolute right-3 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse';
+      receipt.addEventListener('animationend', () => {
+        led.className = 'absolute right-3 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400';
+      }, { once: true });
+    }
+
+    function demoResult() {
+      return {
+        rank: '超大吉',
+        title: '今日のアンタ、主人公確定〜！',
+        score: 92,
+        fortune: 'ずっとモヤってたことに、ふっと光が差す日！自分から一歩動くと、思ってたより周りが味方してくれるよ。午後からの流れが特にアツい🔥',
+        luckyItem: 'ラメ入りリップ',
+        luckyItemReason: 'キラッと感が運気を呼び込む！鏡見るたびテンション上がるやつ選んで💄',
+        luckyColor: 'ショッキングピンク',
+        advice: 'マジで今日は遠慮とかいらんて！やりたいことやったもん勝ちだし、アンタの「好き」は最強の武器だから〜💖',
+      };
+    }
+
+    /* ---------- イベント ---------- */
+    document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.back))));
+    $('run-btn').addEventListener('click', runFortune);
+    $('retry-btn').addEventListener('click', runFortune);
+    $('start-btn').addEventListener('click', () => go(1));
+    $('restart-btn').addEventListener('click', () => {
+      state.category = state.worry = state.gal = null;
+      show('view-0');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    show('view-0');
+  </script>
+</body>
+</html>
