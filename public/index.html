@@ -64,6 +64,9 @@
     .receipt.printing { animation: print 2.4s steps(26, end) both; }
     @keyframes print { from { transform: translateY(-100%); } to { transform: translateY(0); } }
     .rule-dash { border-top: 2px dashed #cbd5e1; }
+    .quote-box { background: linear-gradient(135deg, #fdf2f8, #fef9c3); }
+    #rc-quote { text-wrap: balance; word-break: auto-phrase; }
+    .quote-mark { font-family: Georgia, 'Times New Roman', serif; }
     .rule-double { border-top: 4px double #94a3b8; }
     .barcode {
       height: 44px;
@@ -142,6 +145,33 @@
       #view-4 > div { margin: 0; width: 100%; max-width: none; }
       #result-side { position: sticky; top: 16px; }
       #rc-gal-figure { display: block; }
+    }
+
+    /* =========================================================
+       印刷：レシートだけを幅 72mm（80mm レシート用紙の印字幅）で白黒印刷
+       A4 などの普通紙に印刷した場合も左上に同じ幅で出ます
+       ========================================================= */
+    @media print {
+      @page { size: 80mm auto; margin: 4mm; }
+      html, body { background: #fff !important; }
+      #chrome, #app > footer, #result-side, .printer-slot, #demo-note,
+      .view:not(#view-4) { display: none !important; }
+      #app, #view-4, #view-4 > div, .receipt-clip {
+        display: block !important; height: auto !important; min-height: 0 !important;
+        max-width: none !important; width: auto !important; margin: 0 !important; padding: 0 !important;
+        overflow: visible !important; position: static !important;
+      }
+      #receipt {
+        width: 72mm; margin: 0; padding: 0 0 6mm;
+        animation: none !important; transform: none !important;
+        -webkit-mask: none; mask: none; box-shadow: none !important;
+        background: #fff !important;
+      }
+      #receipt, #receipt * { color: #000 !important; }
+      #receipt .rule-dash { border-top-color: #000; }
+      #receipt .rule-double { border-top-color: #000; }
+      #receipt .quote-box { background: none !important; border: 2px solid #000; }
+      #receipt .barcode { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -305,6 +335,16 @@
               <span id="rc-gal-emoji" class="text-2xl" aria-hidden="true"></span>
               <p id="rc-advice" class="font-gal text-sm font-bold"></p>
             </div>
+            <div class="rule-dash my-3"></div>
+
+            <!-- そんなあなたに贈ることば -->
+            <section class="quote-box rounded-xl px-3 py-4 text-center" aria-labelledby="rc-quote-h">
+              <p id="rc-quote-h" class="text-[11px] tracking-widest text-slate-500">✦ そんなあなたに贈ることば ✦</p>
+              <p class="quote-mark mt-1 text-3xl leading-none text-pink-400" aria-hidden="true">“</p>
+              <p id="rc-quote" class="font-gal text-lg font-extrabold leading-snug text-pink-700"></p>
+              <p class="quote-mark mt-1 text-3xl leading-none text-pink-400" aria-hidden="true">”</p>
+              <p id="rc-quote-by" class="mt-1 text-right text-[11px] text-slate-500"></p>
+            </section>
             <div class="rule-double my-3"></div>
 
             <div class="flex items-baseline justify-between text-base">
@@ -329,12 +369,14 @@
           </div>
           <figcaption id="rc-gal-caption" class="mt-2 text-center text-sm font-extrabold text-pink-700"></figcaption>
         </figure>
+        <button id="print-btn" type="button"
+          class="w-full rounded-full bg-slate-900 px-6 py-4 text-lg font-extrabold text-white shadow-xl transition hover:scale-[1.02] active:scale-95">
+          🖨️ レシートを印刷する
+        </button>
         <button id="restart-btn" type="button"
           class="w-full rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 px-6 py-4 text-lg font-extrabold text-white shadow-xl shadow-pink-300/60 transition hover:scale-[1.02] active:scale-95">
           🔁 最初からやり直す
         </button>
-        <a id="share-btn" target="_blank" rel="noopener"
-          class="w-full rounded-full bg-slate-900 px-6 py-3 text-center font-extrabold text-white transition hover:scale-[1.02]">𝕏 で結果をシェア</a>
       </div>
     </section>
 
@@ -353,7 +395,7 @@
   </main>
 
   <script type="module">
-    import { CATEGORIES, GALS } from './data.js';
+    import { CATEGORIES, GALS, QUOTES } from './data.js';
 
     const LOADING_LINES = [
       'ギャルが星読み中…✨', 'タロット、シャッフルしてる〜🃏', 'ネイル乾かしながら占ってる💅',
@@ -585,12 +627,11 @@
       $('rc-gal-img').src = `img/gal-${g.id}.webp`;
       $('rc-gal-caption').textContent = `担当：${g.emoji} ${g.name}`;
       $('rc-advice').textContent = r.advice || '';
+      $('rc-quote').textContent = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      $('rc-quote-by').textContent = `── ${g.name}より`;
       $('rc-total').textContent = `${score} pt`;
       $('rc-code').textContent = `GAL-${c.id.toUpperCase()}-${no}`;
       $('demo-note').classList.toggle('hidden', !demo);
-
-      const text = `【ギャル占い🧾】${c.label}運は「${r.rank}」💖\nアゲ度 ${score}pt／ラッキーアイテムは${r.luckyItem}！\n${g.name}「${(r.advice || '').slice(0, 50)}」`;
-      $('share-btn').href = 'https://twitter.com/intent/tweet?' + new URLSearchParams({ text, url: location.origin }).toString();
 
       setNav(4);
       show('view-4');
@@ -623,6 +664,7 @@
     $('run-btn').addEventListener('click', runFortune);
     $('retry-btn').addEventListener('click', runFortune);
     $('start-btn').addEventListener('click', () => go(1));
+    $('print-btn').addEventListener('click', () => window.print());
     $('restart-btn').addEventListener('click', () => {
       state.category = state.worry = state.gal = null;
       show('view-0');

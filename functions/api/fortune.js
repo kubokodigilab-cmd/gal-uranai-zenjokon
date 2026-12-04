@@ -2,7 +2,7 @@
 // Gemini API キーはブラウザに出さず、ここ（サーバー側）だけで使う。
 // 環境変数: GEMINI_API_KEY（必須） / GEMINI_MODEL（任意、既定 gemini-2.5-flash）
 
-import { CATEGORIES, GALS } from '../../public/data.js';
+import { CATEGORIES, GALS, luckyItemsFor } from '../../public/data.js';
 
 // キャラの口調設定（サーバー側だけで使う）。キーは data.js の GALS の id と揃える。
 const PERSONAS = {
@@ -25,7 +25,7 @@ const RESPONSE_SCHEMA = {
     title: { type: 'STRING', description: '結果のキャッチコピー（ギャル語、25文字以内）' },
     score: { type: 'INTEGER', description: 'アゲ度（0〜100の整数）。ランクと整合させる' },
     fortune: { type: 'STRING', description: '悩みカテゴリーに沿った今日の運勢（ギャル語、80〜140文字）' },
-    luckyItem: { type: 'STRING', description: 'ラッキーアイテム（具体的で身近なもの、20文字以内）' },
+    luckyItem: { type: 'STRING', description: 'ラッキーアイテム。候補リストから表記そのままで1つ選ぶ' },
     luckyItemReason: { type: 'STRING', description: 'そのアイテムが効く理由（ギャル語、50文字以内）' },
     luckyColor: { type: 'STRING', description: 'ラッキーカラー（15文字以内）' },
     advice: { type: 'STRING', description: '選ばれたギャルの口調での具体的なアドバイス（80〜140文字）' },
@@ -71,11 +71,20 @@ export async function onRequestPost({ request, env }) {
     '- 日本語のギャル語で、明るく前向きに。読んだ人の気分が上がることが最優先。',
     '- 運勢ランクは基本ポジティブに（凶は出さない）。低めの日でも「ここを気をつければ逆転できる」という形にする。',
     '- 医療・投資・法律などの断定的な助言はしない。健康の悩みには無理をしないよう促す程度にとどめる。',
-    '- 毎回少しずつ違う結果になるよう、ラッキーアイテムやカラーはバリエーション豊かに。',
+    '- ラッキーアイテムは必ず「候補リスト」の中から、悩みに一番合いそうなものを表記そのままで1つ選ぶ。理由（luckyItemReason）でその悩みとのつながりをギャル語で説明する。',
+    '- 毎回少しずつ違う結果になるよう、ラッキーカラーはバリエーション豊かに。',
     '- 指定のJSONスキーマに従って出力する。',
   ].join('\n');
 
-  const userPrompt = `今日は${today}。悩みのジャンルは「${category.label}」、具体的には「${worry.label}」。この悩みにピンポイントで寄り添って、今日の運勢を占って！（占い番号: ${crypto.randomUUID().slice(0, 8)}）`;
+  // 候補は毎回シャッフルして、いつも先頭のものばかり選ばれるのを防ぐ
+  const items = luckyItemsFor(category.id).sort(() => Math.random() - 0.5);
+
+  const userPrompt = [
+    `今日は${today}。悩みのジャンルは「${category.label}」、具体的には「${worry.label}」。`,
+    'この悩みにピンポイントで寄り添って、今日の運勢を占って！',
+    `ラッキーアイテムの候補リスト：${items.join('／')}`,
+    `（占い番号: ${crypto.randomUUID().slice(0, 8)}）`,
+  ].join('\n');
 
   const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -91,7 +100,10 @@ export async function onRequestPost({ request, env }) {
         generationConfig: {
           temperature: 1.1,
           responseMimeType: 'application/json',
-          responseSchema: RESPONSE_SCHEMA,
+          responseSchema: {
+            ...RESPONSE_SCHEMA,
+            properties: { ...RESPONSE_SCHEMA.properties, luckyItem: { ...RESPONSE_SCHEMA.properties.luckyItem, enum: items } },
+          },
         },
       }),
     });
@@ -120,5 +132,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   result.score = Math.max(0, Math.min(100, Math.round(Number(result.score) || 0)));
+  // 念のため：候補にないアイテムが返ってきたら候補からランダムに差し替える
+  if (!items.includes(result.luckyItem)) {
+    result.luckyItem = items[Math.floor(Math.random() * items.length)];
+  }
   return json(result);
 }

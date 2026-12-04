@@ -43,6 +43,8 @@ npx wrangler pages secret put GEMINI_API_KEY
 ## カスタマイズ
 
 - ジャンル・具体的な悩み・ギャルタイプ: `public/data.js`（画面と API の両方がここを読む）
+- ラッキーアイテムの候補: `public/data.js` の `LUCKY_ITEMS`（AI はジャンル別＋共通の候補から1つ選ぶ）
+- 贈ることば: `public/data.js` の `QUOTES`（ランダムで1つ表示）
 - ギャルの口調: `functions/api/fortune.js` の `PERSONAS`（キーは `data.js` の GALS の id と揃える）
 - モデル: 環境変数 `GEMINI_MODEL`（既定 `gemini-2.5-flash`）
 - 出力項目: `fortune.js` の `RESPONSE_SCHEMA`
