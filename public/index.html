@@ -87,6 +87,63 @@
     .ball { animation: float 1.6s ease-in-out infinite; }
     @keyframes float { 50% { transform: translateY(-10px) rotate(8deg); } }
 
+    button, a { touch-action: manipulation; }
+
+    /* =========================================================
+       iPad 横置き（横長 & 幅900px以上）：STEP 1〜3 はスクロールなしで1画面に収める
+       ========================================================= */
+    @media (orientation: landscape) and (min-width: 900px) {
+      #app { max-width: 1180px; padding: 18px 28px 8px; display: flex; flex-direction: column; min-height: 100dvh; }
+      body:not([data-view="view-4"]) #app { height: 100dvh; }
+
+      /* ヘッダーとナビを横一列に */
+      #chrome:not(.hidden) { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+      #chrome-header { text-align: left; }
+      #chrome-header .glitter-text { font-size: 2rem; line-height: 1.1; }
+      #chrome-nav { margin-top: 0; width: 440px; flex-shrink: 0; }
+
+      /* 各ステップは残りの高さいっぱいを使う */
+      .view:not(.hidden) { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 10px; }
+      .view [data-back] { margin-top: 12px; padding-top: 10px; padding-bottom: 10px; }
+      #app > footer { margin-top: 6px; font-size: 10px; }
+
+      /* トップ：画像を高さに合わせて縮める */
+      #view-0:not(.hidden) { justify-content: center; align-items: center; }
+      #view-0 img { width: auto; max-width: 100%; max-height: calc(100dvh - 210px); }
+      #view-0 p { margin-top: 14px; }
+      #view-0 #start-btn { margin-top: 14px; }
+
+      /* STEP 1：5人を横一列 */
+      #gal-list { flex: 1; min-height: 0; margin-top: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+      #gal-list > .option { grid-column: auto; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 8px 12px; min-height: 0; }
+      #gal-list .gal-frame { width: 100%; flex: 1; min-height: 0; }
+      #gal-list .gal-img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+      #gal-list .gal-text { flex: none; align-items: center; text-align: center; padding: 0 2px; }
+      #gal-list .gal-sample { display: none; }
+      #gal-list .gal-text > span:first-child { font-size: .9rem; white-space: nowrap; }
+      #gal-list .gal-text > span:nth-child(2) { font-size: .7rem; }
+
+      /* STEP 2：ジャンル 3×2 の大きめボタン */
+      #category-list { flex: 1; min-height: 0; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      #category-list > .option { justify-content: center; }
+      #category-list > .option > span:first-child { font-size: 3rem; line-height: 1; }
+      #category-list > .option > span:nth-child(2) { font-size: 1.25rem; }
+      #category-list > .option > span:nth-child(3) { font-size: .85rem; }
+
+      /* STEP 3：悩み 2×2 ＋ 占うボタンを横並び */
+      #worry-list { flex: 1; min-height: 0; margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 14px; max-height: 300px; }
+      #worry-list > .option { font-size: 1.15rem; }
+      #run-area:not(.hidden) { display: flex; align-items: stretch; gap: 16px; margin-top: 14px; }
+      #run-area > div { flex: 1; }
+      #run-btn { margin-top: 0; width: 38%; flex-shrink: 0; }
+
+      /* 結果：レシートと担当ギャルを横並び（ここはスクロールOK） */
+      #view-4:not(.hidden) { display: grid; grid-template-columns: minmax(0, 400px) 300px; justify-content: center; align-items: start; gap: 40px; }
+      #view-4 > div { margin: 0; width: 100%; max-width: none; }
+      #result-side { position: sticky; top: 16px; }
+      #rc-gal-figure { display: block; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .gal-img { transition: none; }
       .glitter-text, .pop-in, .slide-in, .ball, .start-btn, .receipt.printing, .nav-node[data-state="current"] { animation: none; }
@@ -94,7 +151,7 @@
   </style>
 </head>
 <body class="font-gal sparkle-bg min-h-screen text-slate-800">
-  <main class="mx-auto max-w-xl px-4 pb-16 pt-6">
+  <main id="app" class="mx-auto max-w-xl px-4 pb-16 pt-6">
     <!-- トップ画面 -->
     <section id="view-0" class="view" aria-labelledby="h-0">
       <h1 id="h-0" class="sr-only">ギャル占い — ポジティブ足りてる？</h1>
@@ -110,13 +167,14 @@
       </button>
     </section>
 
-    <header id="chrome-header" class="hidden text-center">
+    <div id="chrome" class="hidden">
+    <header id="chrome-header" class="text-center">
       <p class="text-xs font-bold tracking-widest text-pink-500">✨ AI GAL FORTUNE ✨</p>
       <p class="glitter-text mt-1 text-4xl font-extrabold sm:text-5xl">ギャル占い</p>
     </header>
 
     <!-- プログレスナビ -->
-    <nav id="chrome-nav" class="mt-5 hidden" aria-label="進み具合">
+    <nav id="chrome-nav" class="mt-5" aria-label="進み具合">
       <div class="relative mx-auto max-w-md px-5">
         <div class="nav-track absolute left-9 right-9 top-5 h-2 rounded-full"></div>
         <div class="absolute left-9 right-9 top-5 h-2">
@@ -142,6 +200,7 @@
         </ol>
       </div>
     </nav>
+    </div>
 
     <!-- STEP 1: ギャル -->
     <section id="view-1" class="view mt-7 hidden" aria-labelledby="h-1">
@@ -263,7 +322,13 @@
         </div>
       </div>
 
-      <div class="mx-auto mt-6 grid max-w-sm gap-3">
+      <div id="result-side" class="mx-auto mt-6 grid max-w-sm gap-3">
+        <figure id="rc-gal-figure" class="hidden">
+          <div class="gal-frame relative overflow-hidden rounded-3xl border-4 border-white shadow-xl shadow-pink-300/50">
+            <img id="rc-gal-img" class="gal-img mx-auto h-[min(52dvh,440px)] w-auto object-contain" alt="" width="832" height="1248">
+          </div>
+          <figcaption id="rc-gal-caption" class="mt-2 text-center text-sm font-extrabold text-pink-700"></figcaption>
+        </figure>
         <button id="restart-btn" type="button"
           class="w-full rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 px-6 py-4 text-lg font-extrabold text-white shadow-xl shadow-pink-300/60 transition hover:scale-[1.02] active:scale-95">
           🔁 最初からやり直す
@@ -357,12 +422,12 @@
         Object.assign(img, { src: `img/gal-${g.id}.webp`, alt: '', width: 832, height: 1248, loading: 'lazy', decoding: 'async' });
         frame.append(img);
         // 名前と説明
-        const text = el('span', wide ? 'flex flex-1 flex-col text-left' : 'flex flex-col items-center px-1 text-center');
+        const text = el('span', 'gal-text ' + (wide ? 'flex flex-1 flex-col text-left' : 'flex flex-col items-center px-1 text-center'));
         text.append(
           el('span', 'font-extrabold leading-tight', `${g.emoji} ${g.name}`),
           el('span', 'mt-1 text-xs text-slate-500', g.catch),
         );
-        if (wide) text.append(el('span', 'mt-3 rounded-xl bg-pink-50 px-3 py-2 text-xs font-bold text-pink-700', g.sample));
+        if (wide) text.append(el('span', 'gal-sample mt-3 rounded-xl bg-pink-50 px-3 py-2 text-xs font-bold text-pink-700', g.sample));
         return option({
           className: wide
             ? 'col-span-2 flex items-center gap-4 p-3'
@@ -424,8 +489,8 @@
     function show(viewId) {
       document.querySelectorAll('.view').forEach((v) => v.classList.toggle('hidden', v.id !== viewId));
       const top = viewId === 'view-0';
-      $('chrome-header').classList.toggle('hidden', top);
-      $('chrome-nav').classList.toggle('hidden', top);
+      $('chrome').classList.toggle('hidden', top);
+      document.body.dataset.view = viewId;
       clearInterval(loadingTimer);
     }
 
@@ -517,6 +582,8 @@
       $('rc-item-reason').textContent = r.luckyItemReason || '';
       $('rc-color').textContent = r.luckyColor || '';
       $('rc-gal-emoji').textContent = g.emoji;
+      $('rc-gal-img').src = `img/gal-${g.id}.webp`;
+      $('rc-gal-caption').textContent = `担当：${g.emoji} ${g.name}`;
       $('rc-advice').textContent = r.advice || '';
       $('rc-total').textContent = `${score} pt`;
       $('rc-code').textContent = `GAL-${c.id.toUpperCase()}-${no}`;
