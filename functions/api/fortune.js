@@ -2,7 +2,7 @@
 // Gemini API キーはブラウザに出さず、ここ（サーバー側）だけで使う。
 // 環境変数: GEMINI_API_KEY（必須） / GEMINI_MODEL（任意、既定 gemini-2.5-flash）
 
-import { CATEGORIES, GALS, luckyItemsFor } from '../../public/data.js';
+import { CATEGORIES, GALS, ZODIAC_SIGNS, MOOD_COLORS, luckyItemsFor } from '../../public/data.js';
 
 // キャラの口調設定（サーバー側だけで使う）。キーは data.js の GALS の id と揃える。
 const PERSONAS = {
@@ -53,7 +53,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   const fortuneType = body?.fortuneType || 'worry'; // デフォルトは悩み占い
-  const zodiac = body?.zodiac; // 一日の占い用（12星座）
+  // 一日の占い用。どちらも data.js の一覧にあるものだけ受け付ける（自由な文字列は Gemini に渡さない）
+  const zodiac = ZODIAC_SIGNS.find((z) => z.id === body?.zodiac);
+  const moodColor = MOOD_COLORS.find((c) => c.id === body?.moodColor);
   const gal = GALS.find((g) => g.id === body?.gal);
   const persona = gal && PERSONAS[gal.id];
   
@@ -65,8 +67,8 @@ export async function onRequestPost({ request, env }) {
   
   if (fortuneType === 'daily') {
     // 一日の占い
-    if (!gal || !persona || !zodiac) {
-      return json({ error: 'ギャルか星座がうまく選ばれてないみたい…最初からやってみて🙏' }, 400);
+    if (!gal || !persona || !zodiac || !moodColor) {
+      return json({ error: 'ギャルか星座か気分の色がうまく選ばれてないみたい…最初からやってみて🙏' }, 400);
     }
     // 一日の占いの場合はランダムにカテゴリーを選ぶ
     category = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
@@ -96,8 +98,9 @@ export async function onRequestPost({ request, env }) {
   let userPrompt;
   if (fortuneType === 'daily') {
     userPrompt = [
-      `今日は${today}。ジャンルは「${category.label}」。占われた人の星座は「${zodiac}」。`,
+      `今日は${today}。ジャンルは「${category.label}」。占われた人の星座は「${zodiac.name}」、今の気分の色は「${moodColor.name}」。`,
       '今日一日の全体的な運勢を占ってね！ポジティブで、読んだ人が今日を過ごしたくなるような運勢をお願い！',
+      '星座らしさと、その色を選んだ今の気分にも軽く触れて、結果に反映してね。',
       `ラッキーアイテムの候補リスト：${items.join('／')}`,
       `（占い番号: ${crypto.randomUUID().slice(0, 8)}）`,
     ].join('\n');

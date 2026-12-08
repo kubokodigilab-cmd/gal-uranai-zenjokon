@@ -191,3 +191,17 @@ export const ZODIAC_SIGNS = [
   { id: 'aquarius', name: '水瓶座', emoji: '♒', date: '1月20日〜2月18日' },
   { id: 'pisces', name: '魚座', emoji: '♓', date: '2月19日〜3月20日' },
 ];
+
+// 一日の占いで選ぶ「今の気分の色」
+export const MOOD_COLORS = [
+  { id: 'black', name: '黒', hex: '#000000' },
+  { id: 'blue', name: '青', hex: '#3b82f6' },
+  { id: 'yellow', name: '黄色', hex: '#facc15' },
+  { id: 'pink', name: 'ピンク', hex: '#ec4899' },
+  { id: 'red', name: '赤', hex: '#ef4444' },
+  { id: 'white', name: '白', hex: '#ffffff' },
+  { id: 'green', name: '緑', hex: '#22c55e' },
+  { id: 'purple', name: '紫', hex: '#a855f7' },
+  { id: 'orange', name: 'オレンジ', hex: '#f97316' },
+  { id: 'cyan', name: '水色', hex: '#06b6d4' },
+];

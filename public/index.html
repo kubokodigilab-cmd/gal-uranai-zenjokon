@@ -284,7 +284,7 @@
 
     <!-- STEP 3.6: 気分の色選択（一日の占いのみ） -->
     <section id="view-3-color" class="view mt-7 hidden" aria-labelledby="h-3-color">
-      <p class="text-center font-dot text-xs text-pink-500">STEP 3</p>
+      <p class="text-center font-dot text-xs text-pink-500">STEP 4</p>
       <h2 id="h-3-color" class="text-center text-xl font-extrabold">今の気分の色は？</h2>
       <p id="step3-color-gal" class="mt-1 text-center text-sm font-bold text-slate-500"></p>
       <div id="color-list" class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5"></div>
@@ -436,7 +436,7 @@
   </main>
 
   <script type="module">
-    import { CATEGORIES, GALS, QUOTES, ZODIAC_SIGNS } from './data.js';
+    import { CATEGORIES, GALS, QUOTES, ZODIAC_SIGNS, MOOD_COLORS } from './data.js';
 
     const LOADING_LINES = [
       'ギャルが星読み中…✨', 'タロット、シャッフルしてる〜🃏', 'ネイル乾かしながら占ってる💅',
@@ -585,18 +585,7 @@
     function renderMoodColors() {
       const g = gal();
       $('step3-color-gal').textContent = `担当：${g.emoji} ${g.name}`;
-      const colors = [
-        { id: 'black', name: '黒', hex: '#000000' },
-        { id: 'blue', name: '青', hex: '#3b82f6' },
-        { id: 'yellow', name: '黄色', hex: '#facc15' },
-        { id: 'pink', name: 'ピンク', hex: '#ec4899' },
-        { id: 'red', name: '赤', hex: '#ef4444' },
-        { id: 'white', name: '白', hex: '#ffffff' },
-        { id: 'green', name: '緑', hex: '#22c55e' },
-        { id: 'purple', name: '紫', hex: '#a855f7' },
-        { id: 'orange', name: 'オレンジ', hex: '#f97316' },
-        { id: 'cyan', name: '水色', hex: '#06b6d4' },
-      ];
+      const colors = MOOD_COLORS;
       $('color-list').replaceChildren(...colors.map((c, i) => {
         const b = option({
           className: 'flex flex-col items-center gap-2 p-4 text-center',
@@ -665,7 +654,11 @@
     }
 
     function setNav(step) {
-      $('nav-fill').style.width = `${(Math.max(step - 1, 0) / 5) * 100}%`;
+      // 一日の占いの途中画面をナビの丸に対応させる（星座＝STEP 3、気分の色＝STEP 4）
+      if (step === 3.5) step = 3;
+      if (step === 3.6) step = 4;
+      // 丸は5つ（STEP 1〜4 ＋ 結果）なので、区間は4つ
+      $('nav-fill').style.width = `${(Math.max(step - 1, 0) / 4) * 100}%`;
       document.querySelectorAll('#nav li').forEach((li) => {
         const n = Number(li.dataset.step);
         const node = li.querySelector('.nav-node'), label = li.querySelector('.nav-label');
