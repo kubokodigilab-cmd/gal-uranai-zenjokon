@@ -1,7 +1,8 @@
 // Cloudflare Pages Function: POST /api/fortune
-// Gemini API キーはブラウザに出さず、ここ（サーバー側）だけで使う。
-// 環境変数: GEMINI_API_KEY（必須） / GEMINI_MODEL（任意、既定 gemini-2.5-flash）
+// Claude API（Anthropic）のキーはブラウザに出さず、ここ（サーバー側）だけで使う。
+// 環境変数: ANTHROPIC_API_KEY（必須） / CLAUDE_MODEL（任意、既定 claude-opus-5-5）
 
+import Anthropic from '@anthropic-ai/sdk';
 import { CATEGORIES, GALS, ZODIAC_SIGNS, MOOD_COLORS, luckyItemsFor } from '../../public/data.js';
 
 // キャラの口調設定（サーバー側だけで使う）。キーは data.js の GALS の id と揃える。
@@ -18,21 +19,23 @@ const PERSONAS = {
     '平成（90年代後半）のコギャル。ルーズソックスにプリクラ命。「チョベリグ」「チョベリバ」「MK5（マジで決める5秒前）」「〜じゃん？」「超〜」などコギャル語を楽しく使う。明るくノリがいい。',
 };
 
-const RESPONSE_SCHEMA = {
-  type: 'OBJECT',
+// 占い結果の形。ラッキーアイテムの候補（enum）は占いのたびに差し込む。
+const FIELDS = ['rank', 'title', 'score', 'fortune', 'luckyItem', 'luckyItemReason', 'luckyColor', 'advice'];
+const responseSchema = (items) => ({
+  type: 'object',
   properties: {
-    rank: { type: 'STRING', description: '運勢ランク。超大吉・大吉・中吉・小吉・吉・末吉 のいずれか' },
-    title: { type: 'STRING', description: '結果のキャッチコピー（ギャル語、25文字以内）' },
-    score: { type: 'INTEGER', description: 'アゲ度（0〜100の整数）。ランクと整合させる' },
-    fortune: { type: 'STRING', description: '悩みカテゴリーに沿った今日の運勢（ギャル語、80〜140文字）' },
-    luckyItem: { type: 'STRING', description: 'ラッキーアイテム。候補リストから表記そのままで1つ選ぶ' },
-    luckyItemReason: { type: 'STRING', description: 'そのアイテムが効く理由（ギャル語、50文字以内）' },
-    luckyColor: { type: 'STRING', description: 'ラッキーカラー（15文字以内）' },
-    advice: { type: 'STRING', description: '選ばれたギャルの口調での具体的なアドバイス（80〜140文字）' },
+    rank: { type: 'string', enum: ['超大吉', '大吉', '中吉', '小吉', '吉', '末吉'], description: '運勢ランク' },
+    title: { type: 'string', description: '結果のキャッチコピー（ギャル語、25文字以内）' },
+    score: { type: 'integer', description: 'アゲ度（0〜100の整数）。ランクと整合させる' },
+    fortune: { type: 'string', description: '悩みカテゴリーに沿った今日の運勢（ギャル語、80〜140文字）' },
+    luckyItem: { type: 'string', enum: items, description: 'ラッキーアイテム。候補リストから表記そのままで1つ選ぶ' },
+    luckyItemReason: { type: 'string', description: 'そのアイテムが効く理由（ギャル語、50文字以内）' },
+    luckyColor: { type: 'string', description: 'ラッキーカラー（15文字以内）' },
+    advice: { type: 'string', description: '選ばれたギャルの口調での具体的なアドバイス（80〜140文字）' },
   },
-  required: ['rank', 'title', 'score', 'fortune', 'luckyItem', 'luckyItemReason', 'luckyColor', 'advice'],
-  propertyOrdering: ['rank', 'title', 'score', 'fortune', 'luckyItem', 'luckyItemReason', 'luckyColor', 'advice'],
-};
+  required: FIELDS,
+  additionalProperties: false,
+});
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -41,8 +44,8 @@ const json = (body, status = 200) =>
   });
 
 export async function onRequestPost({ request, env }) {
-  if (!env.GEMINI_API_KEY) {
-    return json({ error: 'サーバーに GEMINI_API_KEY が設定されてないみたい…管理者さん確認して🙏' }, 500);
+  if (!env.ANTHROPIC_API_KEY) {
+    return json({ error: 'サーバーに ANTHROPIC_API_KEY が設定されてないみたい…管理者さん確認して🙏' }, 500);
   }
 
   let body;
@@ -53,7 +56,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const fortuneType = body?.fortuneType || 'worry'; // デフォルトは悩み占い
-  // 一日の占い用。どちらも data.js の一覧にあるものだけ受け付ける（自由な文字列は Gemini に渡さない）
+  // 一日の占い用。どちらも data.js の一覧にあるものだけ受け付ける（自由な文字列は AI に渡さない）
   const zodiac = ZODIAC_SIGNS.find((z) => z.id === body?.zodiac);
   const moodColor = MOOD_COLORS.find((c) => c.id === body?.moodColor);
   const gal = GALS.find((g) => g.id === body?.gal);
@@ -88,11 +91,11 @@ export async function onRequestPost({ request, env }) {
     `キャラ設定：「${gal.name}」— ${persona}`,
     'ルール:',
     '- 日本語のギャル語で、明るく前向きに。読んだ人の気分が上がることが最優先。',
+    '- 使うのは中高生。学校行事で読まれても安心な内容にする（お酒・タバコ・ギャンブル・性的な話題・暴力・人を傷つける表現は出さない）。',
     '- 運勢ランクは基本ポジティブに（凶は出さない）。低めの日でも「ここを気をつければ逆転できる」という形にする。',
     '- 医療・投資・法律などの断定的な助言はしない。健康の悩みには無理をしないよう促す程度にとどめる。',
     '- ラッキーアイテムは必ず「候補リスト」の中から、悩みに一番合いそうなものを表記そのままで1つ選ぶ。理由（luckyItemReason）でその悩みとのつながりをギャル語で説明する。',
     '- 毎回少しずつ違う結果になるよう、ラッキーカラーはバリエーション豊かに。',
-    '- 指定のJSONスキーマに従って出力する。',
   ].join('\n');
 
   let userPrompt;
@@ -113,48 +116,60 @@ export async function onRequestPost({ request, env }) {
     ].join('\n');
   }
 
-  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
 
-  let apiRes;
+  let message;
   try {
-    apiRes = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 1.1,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            ...RESPONSE_SCHEMA,
-            properties: { ...RESPONSE_SCHEMA.properties, luckyItem: { ...RESPONSE_SCHEMA.properties.luckyItem, enum: items } },
-          },
-        },
-      }),
+    message = await client.beta.messages.create({
+      model: env.CLAUDE_MODEL || 'claude-opus-5-5',
+      max_tokens: 16000,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }],
+      output_config: {
+        // 短い文章なので、考える深さは浅めにして待ち時間を短くする
+        effort: 'low',
+        format: { type: 'json_schema', schema: responseSchema(items) },
+      },
+      // モデルが安全上の理由で断ったときは、サーバー側で代わりのモデルに回してもらう
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
     });
   } catch (err) {
-    console.error('Gemini fetch failed', err);
-    return json({ error: 'AIギャルに連絡つかなかった…ちょっと時間おいてもう一回やってみて🙏' }, 502);
+    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+      console.error('Claude auth error', err.status, err.message);
+      return json({ error: 'APIキーがうまく通らなかったみたい…管理者さん確認して🙏' }, 500);
+    }
+    if (err instanceof Anthropic.RateLimitError) {
+      console.error('Claude rate limited', err.message);
+      return json({ error: '今アクセス集中してるっぽい！ちょい待ってからもう一回やってみて🙏' }, 502);
+    }
+    if (err instanceof Anthropic.APIConnectionError) {
+      console.error('Claude connection failed', err.message);
+      return json({ error: 'AIギャルに連絡つかなかった…ちょっと時間おいてもう一回やってみて🙏' }, 502);
+    }
+    if (err instanceof Anthropic.APIError) {
+      console.error('Claude error', err.status, err.message);
+      return json({ error: 'AIギャルが今ちょっと手が離せないみたい…時間おいてもう一回やってみて🙏' }, 502);
+    }
+    throw err;
   }
 
-  if (!apiRes.ok) {
-    console.error('Gemini error', apiRes.status, await apiRes.text());
-    const msg = apiRes.status === 429
-      ? '今アクセス集中してるっぽい！ちょい待ってからもう一回やってみて🙏'
-      : 'AIギャルが今ちょっと手が離せないみたい…時間おいてもう一回やってみて🙏';
-    return json({ error: msg }, 502);
+  if (message.stop_reason === 'refusal' || message.stop_reason === 'max_tokens') {
+    console.error('Claude stopped early', message.stop_reason, message.stop_details ?? '');
+    return json({ error: '占い結果がうまく出せなかった…もう一回やってみて🙏' }, 502);
   }
 
-  const data = await apiRes.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ?? '';
+  const text = message.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
 
   let result;
   try {
     result = JSON.parse(text);
   } catch {
-    console.error('Gemini returned non-JSON', text);
+    console.error('Claude returned non-JSON', text);
+    return json({ error: '占い結果がうまく読めなかった…もう一回やってみて🙏' }, 502);
+  }
+  if (!result || typeof result !== 'object' || FIELDS.some((k) => result[k] == null)) {
+    console.error('Claude returned incomplete result', text);
     return json({ error: '占い結果がうまく読めなかった…もう一回やってみて🙏' }, 502);
   }
 
