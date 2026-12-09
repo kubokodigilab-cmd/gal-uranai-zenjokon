@@ -1,13 +1,12 @@
 # ギャル占い（MVP）
 
-悩みカテゴリー → ギャルタイプを選んで、Claude API（Anthropic）が「運勢・ラッキーアイテム・ギャル語アドバイス」を生成する Web アプリ。
+悩みカテゴリー → ギャルタイプを選んで、Gemini API が「運勢・ラッキーアイテム・ギャル語アドバイス」を生成する Web アプリ。
 
 ## 構成
 
 ```
 public/index.html          画面（HTML + Tailwind CDN + Vanilla JS）
-functions/api/fortune.js   Cloudflare Pages Function（Claude を呼ぶ API。キーはここだけで使う）
-package.json               Claude の公式ライブラリ（@anthropic-ai/sdk）
+functions/api/fortune.js   占いのプログラム（Gemini を呼ぶ API。キーはここだけで使う）
 src/worker.js              Cloudflare Workers 用の入口（/api/fortune を占いへ、ほかは public/ へ）
 wrangler.toml              Workers 設定（画面ファイル = public）
 ```
@@ -16,13 +15,9 @@ wrangler.toml              Workers 設定（画面ファイル = public）
 
 ## ローカルで動かす
 
-1. Claude API キーを Claude Console（https://platform.claude.com）で発行
+1. Gemini API キーを Google AI Studio で発行
 2. `.dev.vars.example` を `.dev.vars` にコピーしてキーを書く
-3. ライブラリを入れて起動
-
-```bash
-npm install
-```
+3. 起動
 
 ```bash
 npx wrangler dev
@@ -43,14 +38,13 @@ http://localhost:8787 を開く。
 | デプロイ コマンド | `npx wrangler deploy` |
 | プレビュー コマンド（本番以外のブランチ） | `npx wrangler versions upload` |
 
-API キーは「設定」→「変数とシークレット」に、種類「シークレット」で `ANTHROPIC_API_KEY` として登録する。
+API キーは「設定」→「変数とシークレット」に、種類「シークレット」で `GEMINI_API_KEY` として登録する。
 
 Pages として公開することもできる（ビルド コマンド `npm install`、ビルド出力ディレクトリ `public`）。その場合は `functions/api/fortune.js` が使われる。
 
-## なぜ Gemini ではなく Claude か
+## 利用者の年齢についての注意
 
-利用者が18歳未満（生徒）のため。Gemini API の規約は、18歳未満が使う可能性の高いアプリへの組み込みを禁じている。Anthropic は、安全対策と「AI であること」の表示を条件に、未成年向けの製品への組み込みを認めている。
-このアプリでは、自由入力なし・選択肢のみ・候補リストからの選択・レシートへの AI 表示で対応している。API キーは大人（教員・学校）が発行して管理する。
+Gemini API の利用規約は、キーを使う人が18歳以上であることに加えて、18歳未満に向けたアプリや18歳未満が使う可能性の高いアプリへの組み込みを禁じている（https://ai.google.dev/gemini-api/terms）。生徒が使う場面で公開する前に、規約を確認すること。
 
 ## カスタマイズ
 
@@ -58,8 +52,8 @@ Pages として公開することもできる（ビルド コマンド `npm inst
 - ラッキーアイテムの候補: `public/data.js` の `LUCKY_ITEMS`（AI はジャンル別＋共通の候補から1つ選ぶ）
 - 贈ることば: `public/data.js` の `QUOTES`（ランダムで1つ表示）
 - ギャルの口調: `functions/api/fortune.js` の `PERSONAS`（キーは `data.js` の GALS の id と揃える）
-- モデル: 環境変数 `CLAUDE_MODEL`（既定 `claude-opus-5-5`。安く速くしたいときは `claude-haiku-5-5`）
-- 出力項目: `fortune.js` の `responseSchema`
+- モデル: 環境変数 `GEMINI_MODEL`（既定 `gemini-3.5-flash-lite`）
+- 出力項目: `fortune.js` の `RESPONSE_SCHEMA`
 
 ## 本番前にやるといいこと
 
