@@ -682,6 +682,7 @@
     }
 
     function go(step) {
+      if (step === 0) rewindBgm();
       if (step === 1) renderGals();
       if (step === 2) renderFortuneTypes();
       if (step === 3) renderCategories();
@@ -880,6 +881,10 @@
       setupBgmVolume();
       bgm.play().catch(() => {});
     }
+    // トップに戻ったら BGM も曲の最初から（鳴っていればそのまま鳴り続ける）
+    function rewindBgm() {
+      bgm.currentTime = 0;
+    }
     function setSound(on, byUser = true) {
       soundOn = on;
       localStorage.setItem('gal-sound', on ? 'on' : 'off');
@@ -903,6 +908,7 @@
     $('print-preview-close').addEventListener('click', () => $('print-preview').close());
     $('restart-btn').addEventListener('click', () => {
       state.category = state.worry = state.gal = state.fortuneType = state.zodiac = state.moodColor = null;
+      rewindBgm();
       show('view-0');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
