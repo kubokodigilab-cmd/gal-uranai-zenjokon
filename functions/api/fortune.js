@@ -3,7 +3,7 @@
 // 環境変数: ANTHROPIC_API_KEY（必須） / CLAUDE_MODEL（任意、既定 claude-haiku-5-5）
 
 import Anthropic from '@anthropic-ai/sdk';
-import { CATEGORIES, GALS, ZODIAC_SIGNS, MOOD_COLORS, luckyItemsFor } from '../../public/data.js';
+import { CATEGORIES, GALS, QUOTES, ZODIAC_SIGNS, MOOD_COLORS, luckyItemsFor } from '../../public/data.js';
 
 // キャラの口調設定（サーバー側だけで使う）。キーは data.js の GALS の id と揃える。
 const PERSONAS = {
@@ -33,8 +33,8 @@ function drawRank() {
 }
 
 // 占い結果の形。ランクとラッキーアイテムの候補（enum）は占いのたびに差し込む。
-const FIELDS = ['rank', 'title', 'score', 'fortune', 'luckyItem', 'luckyItemReason', 'luckyColor', 'advice'];
-const responseSchema = (items, rank) => ({
+const FIELDS = ['rank', 'title', 'score', 'fortune', 'luckyItem', 'luckyItemReason', 'luckyColor', 'advice', 'quote'];
+const responseSchema = (items, rank, quotes) => ({
   type: 'object',
   properties: {
     rank: { type: 'string', enum: [rank], description: '運勢ランク（指定されたものをそのまま）' },
@@ -45,6 +45,7 @@ const responseSchema = (items, rank) => ({
     luckyItemReason: { type: 'string', description: 'そのアイテムが効く理由（ギャル語、50文字以内）' },
     luckyColor: { type: 'string', description: 'ラッキーカラー（15文字以内）' },
     advice: { type: 'string', description: '選ばれたギャルの口調での具体的なアドバイス（80〜140文字）' },
+    quote: { type: 'string', enum: quotes, description: '今日のアゲ⤴⤴名言。名言リストから表記そのままで1つ選ぶ' },
   },
   required: FIELDS,
   additionalProperties: false,
@@ -109,6 +110,7 @@ export async function onRequestPost({ request, env }) {
     '- 医療・投資・法律などの断定的な助言はしない。健康の悩みには無理をしないよう促す程度にとどめる。',
     '- ラッキーアイテムは必ず「候補リスト」の中から、悩みに一番合いそうなものを表記そのままで1つ選ぶ。理由（luckyItemReason）でその悩みとのつながりをギャル語で説明する。',
     '- 毎回少しずつ違う結果になるよう、ラッキーカラーはバリエーション豊かに。',
+    '- 名言（quote）は名言リストの中から、キャッチコピー（title）・運勢・アドバイスと同じ方向・同じ気分の言葉を表記そのままで1つ選ぶ。キャッチコピーと名言が別の話にならないようにする。',
   ].join('\n');
 
   let userPrompt;
@@ -130,6 +132,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   const drawn = drawRank();
+  // 名言の候補（毎回並び順を変えて、いつも同じものが選ばれないようにする）
+  const quotes = [...QUOTES].sort(() => Math.random() - 0.5);
+  userPrompt += `\n名言リスト：${quotes.join('／')}`;
   userPrompt += `\n今日の運勢ランクは「${drawn.rank}」、アゲ度は${drawn.score}。このランクに合う内容で書いてね。`;
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
@@ -144,7 +149,7 @@ export async function onRequestPost({ request, env }) {
       output_config: {
         // 短い文章なので、考える深さは浅めにして待ち時間を短くする
         effort: 'low',
-        format: { type: 'json_schema', schema: responseSchema(items, drawn.rank) },
+        format: { type: 'json_schema', schema: responseSchema(items, drawn.rank, quotes) },
       },
     });
   } catch (err) {
@@ -190,6 +195,9 @@ export async function onRequestPost({ request, env }) {
   result.rank = drawn.rank;
   result.score = drawn.score;
   // 念のため：候補にないアイテムが返ってきたら候補からランダムに差し替える
+  if (!QUOTES.includes(result.quote)) {
+    result.quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  }
   if (!items.includes(result.luckyItem)) {
     result.luckyItem = items[Math.floor(Math.random() * items.length)];
   }

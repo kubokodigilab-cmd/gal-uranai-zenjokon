@@ -757,7 +757,8 @@
       $('rc-gal-img').src = `img/gal-${g.id}.webp`;
       $('rc-gal-caption').textContent = `担当：${g.emoji} ${g.name}`;
       $('rc-advice').textContent = r.advice || '';
-      const quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      // 名言は AI が占いの内容に合わせて選ぶ（なければランダム）
+      const quote = QUOTES.includes(r.quote) ? r.quote : QUOTES[Math.floor(Math.random() * QUOTES.length)];
       $('rc-quote').textContent = quote;
       $('rc-code').textContent = `GAL-${state.fortuneType === 'daily' ? 'DAILY' : c.id.toUpperCase()}-${no}`;
       $('demo-note').classList.toggle('hidden', !demo);
