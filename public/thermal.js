@@ -12,7 +12,8 @@ const DOT = '"DotGothic16", "Osaka", monospace';
 // 絵文字は感熱紙で黒いかたまりになるので、印刷では外す
 const stripEmoji = (s) =>
   String(s ?? '')
-    .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️⃣]/gu, '')
+    // ⤴ は見出し「今日のアゲ⤴⤴名言」で使うので残す
+    .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️⃣]/gu, (c) => (c === '⤴' ? c : ''))
     .replace(/\s{2,}/g, ' ')
     .trim();
 
@@ -170,7 +171,7 @@ export async function drawReceipt(r) {
 
   const boxTop = p.y;
   p.space(12);
-  p.text('今日のギャル名言', { size: 17, family: DOT, weight: 400, align: 'center', inset: 12 });
+  p.text('今日のアゲ⤴⤴名言', { size: 22, weight: 800, align: 'center', inset: 12 });
   p.space(4);
   p.text(r.quote, { size: 28, weight: 800, align: 'center', gap: 1.3, inset: 12 });
   p.space(8);
