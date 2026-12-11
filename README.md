@@ -7,7 +7,10 @@
 ```
 public/index.html          画面（HTML + Tailwind CDN + Vanilla JS）
 functions/api/fortune.js   占いのプログラム（Gemini を呼ぶ API。キーはここだけで使う）
-src/worker.js              Cloudflare Workers 用の入口（/api/fortune を占いへ、ほかは public/ へ）
+public/thermal.js          レシートプリンター（58mm）用の白黒画像を作る
+src/worker.js              Cloudflare Workers 用の入口（/api/fortune を占いへ、/api/print を印刷待ちの列へ、ほかは public/ へ）
+src/print-queue.js         印刷待ちの列（Durable Object）
+printer/print-station.mjs  会場の Mac で動かす印刷係
 wrangler.toml              Workers 設定（画面ファイル = public）
 ```
 
@@ -41,6 +44,36 @@ http://localhost:8787 を開く。
 API キーは「設定」→「変数とシークレット」に、種類「シークレット」で `GEMINI_API_KEY` として登録する。
 
 Pages として公開することもできる（ビルド コマンド `npm install`、ビルド出力ディレクトリ `public`）。その場合は `functions/api/fortune.js` が使われる。
+
+## レシートの印刷（パソコンを印刷係にする）
+
+iPad の Safari からは USB のレシートプリンターに直接印刷できないので、Cloudflare を中継して、会場のパソコンから印刷する。
+
+```
+iPad「印刷する」→ レシートを 58mm の白黒画像にする → Cloudflare の印刷待ちの列（/api/print）
+                                                         ↓ 2秒おきに取りに来る（/api/print/next、合言葉つき）
+                         パソコンの印刷係（printer/ フォルダ）→ レシートプリンターへ RAW で送る
+```
+
+- 送るのは白黒画像（横 384 ドット）だけ。日本語や絵文字はプリンターのフォントを使わず、画像として印刷する。
+- 印刷待ちは最大30枚、30分たったものは捨てる。
+- 合言葉 `PRINT_TOKEN` を Cloudflare の「変数とシークレット」に、種類「シークレット」で登録する。
+
+### 本番：Windows（インストール不要）
+
+1. レシートプリンターを USB でつなぎ、「設定」→「Bluetooth とデバイス」→「プリンターとスキャナー」に出てくることを確かめる。
+   - 出てこない場合は、付属のドライバ（POS-58 など）を入れるか、「プリンターを追加」→ 手動で追加 → ポート `USB001` → ドライバ「Generic / Text Only」で登録する。
+2. `printer` フォルダを Windows パソコンにコピーする。
+3. `station.example.json` をコピーして `station.json` を作り、`url`（公開した URL）、`token`（`PRINT_TOKEN` と同じ文字列）、`printer`（手順1で見たプリンター名）を入れる。このファイルは GitHub に載せない。
+4. `start-printer.bat` をダブルクリック。黒い画面に「印刷係スタート」と出れば待機中。止めるときは画面を閉じる。
+
+中身は `print-station.ps1`（PowerShell）。Windows の印刷の仕組みに、データを加工せず（RAW）渡している。
+
+### テスト用：Mac
+
+1. プリンターを Mac に登録する（例 `thermal58`。データをそのまま送る「Raw」設定）。
+2. `printer/station.json` を上と同じように作る。
+3. `node printer/print-station.mjs` で起動。印刷せずにデータだけ確かめるときは `--save フォルダ名` を付ける。
 
 ## 利用者の年齢についての注意
 

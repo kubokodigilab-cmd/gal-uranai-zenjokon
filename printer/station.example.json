@@ -1,0 +1,8 @@
+{
+  "url": "https://uranai-app.xxxx.workers.dev",
+  "token": "Cloudflare の PRINT_TOKEN と同じ合言葉",
+  "printer": "プリンターの名前（Windows の「プリンターとスキャナー」に出ている名前）",
+  "intervalSeconds": 2,
+  "chunkRows": 64,
+  "pauseMs": 400
+}

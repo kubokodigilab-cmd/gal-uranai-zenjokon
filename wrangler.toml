@@ -7,3 +7,12 @@ compatibility_date = "2026-11-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+
+# レシートの印刷待ちの列（src/print-queue.js）。無料プランで使える SQLite 版。
+[[durable_objects.bindings]]
+name = "PRINT_QUEUE"
+class_name = "PrintQueue"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PrintQueue"]

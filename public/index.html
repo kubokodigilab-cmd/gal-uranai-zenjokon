@@ -333,18 +333,10 @@
             <div class="text-center">
               <p class="text-xs tracking-[.3em]">✦ GAL URANAI ✦</p>
               <p class="mt-1 text-2xl">ギャル占い</p>
-              <p class="text-[11px] text-slate-500">運勢発券所</p>
             </div>
             <div class="mt-3 flex justify-between text-[11px] text-slate-500">
               <span id="rc-date"></span><span id="rc-no"></span>
             </div>
-            <div class="rule-dash my-3"></div>
-
-            <dl class="space-y-1">
-              <div class="flex justify-between gap-3"><dt class="text-slate-500">ジャンル</dt><dd id="rc-genre" class="text-right"></dd></div>
-              <div class="flex justify-between gap-3"><dt class="shrink-0 text-slate-500">お悩み</dt><dd id="rc-worry" class="text-right"></dd></div>
-              <div class="flex justify-between gap-3"><dt class="shrink-0 text-slate-500">担当</dt><dd id="rc-gal" class="text-right"></dd></div>
-            </dl>
             <div class="rule-double my-3"></div>
 
             <div class="text-center">
@@ -371,27 +363,21 @@
             </div>
             <div class="rule-dash my-3"></div>
 
-            <p class="text-[11px] text-slate-500">■ ギャルからのひとこと</p>
+            <p class="text-[11px] text-slate-500">■ ギャルからのアドバイス</p>
             <div class="mt-1 flex items-start gap-2">
               <span id="rc-gal-emoji" class="text-2xl" aria-hidden="true"></span>
               <p id="rc-advice" class="font-gal text-sm font-bold"></p>
             </div>
             <div class="rule-dash my-3"></div>
 
-            <!-- そんなあなたに贈ることば -->
+            <!-- 今日のギャル名言 -->
             <section class="quote-box rounded-xl px-3 py-4 text-center" aria-labelledby="rc-quote-h">
-              <p id="rc-quote-h" class="text-[11px] tracking-widest text-slate-500">✦ そんなあなたに贈ることば ✦</p>
+              <p id="rc-quote-h" class="text-[11px] tracking-widest text-slate-500">✦ 今日のギャル名言 ✦</p>
               <p class="quote-mark mt-1 text-3xl leading-none text-pink-400" aria-hidden="true">“</p>
               <p id="rc-quote" class="font-gal text-lg font-extrabold leading-snug text-pink-700"></p>
               <p class="quote-mark mt-1 text-3xl leading-none text-pink-400" aria-hidden="true">”</p>
-              <p id="rc-quote-by" class="mt-1 text-right text-[11px] text-slate-500"></p>
             </section>
             <div class="rule-double my-3"></div>
-
-            <div class="flex items-baseline justify-between text-base">
-              <span>合計アゲ度</span><span id="rc-total" class="text-xl text-pink-600"></span>
-            </div>
-            <p class="text-right text-[11px] text-slate-500">(うち運気 100%)</p>
 
             <div class="barcode mx-auto mt-4 w-4/5" aria-hidden="true"></div>
             <p id="rc-code" class="text-center text-[11px] tracking-[.3em]"></p>
@@ -412,9 +398,10 @@
           <figcaption id="rc-gal-caption" class="mt-2 text-center text-sm font-extrabold text-pink-700"></figcaption>
         </figure>
         <button id="print-btn" type="button"
-          class="w-full rounded-full bg-slate-900 px-6 py-4 text-lg font-extrabold text-white shadow-xl transition hover:scale-[1.02] active:scale-95">
+          class="w-full rounded-full bg-slate-900 px-6 py-4 text-lg font-extrabold text-white shadow-xl transition hover:scale-[1.02] active:scale-95 disabled:opacity-50">
           🖨️ レシートを印刷する
         </button>
+        <p id="print-status" class="min-h-[1.25rem] text-center text-sm font-bold text-emerald-700" role="status" aria-live="polite"></p>
         <button id="restart-btn" type="button"
           class="w-full rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 px-6 py-4 text-lg font-extrabold text-white shadow-xl shadow-pink-300/60 transition hover:scale-[1.02] active:scale-95">
           🔁 最初からやり直す
@@ -431,6 +418,13 @@
       <button id="back-from-error" type="button" class="mt-3 block w-full text-sm font-bold text-pink-600">← 戻る</button>
     </section>
 
+    <!-- 印刷される画像の確認（ローカル確認用） -->
+    <dialog id="print-preview" class="max-h-[90dvh] rounded-2xl p-4 shadow-2xl backdrop:bg-slate-900/50">
+      <p class="mb-2 text-center text-sm font-bold text-slate-600">印刷される画像（58mm・白黒）</p>
+      <div id="print-preview-img" class="mx-auto w-[384px] border border-slate-300 [&>canvas]:block"></div>
+      <button id="print-preview-close" type="button" class="mt-3 w-full rounded-full bg-slate-900 px-6 py-2 font-bold text-white">閉じる</button>
+    </dialog>
+
     <footer class="mt-12 text-center text-xs text-slate-500">
       占いはエンタメだよ🫶 結果はAIが生成しています。
     </footer>
@@ -438,6 +432,7 @@
 
   <script type="module">
     import { CATEGORIES, GALS, QUOTES, ZODIAC_SIGNS, MOOD_COLORS } from './data.js';
+    import { drawReceipt, toMonoBitmap, bitmapToCanvas, bitsToBase64 } from './thermal.js';
 
     const LOADING_LINES = [
       'ギャルが星読み中…✨', 'タロット、シャッフルしてる〜🃏', 'ネイル乾かしながら占ってる💅',
@@ -737,17 +732,7 @@
 
       $('rc-date').textContent = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
       $('rc-no').textContent = `No.${no}`;
-      
-      if (state.fortuneType === 'daily') {
-        // 一日の占いの場合はジャンルの代わりに占いタイプを表示
-        $('rc-genre').textContent = `☀️ 一日の占い`;
-        $('rc-worry').textContent = z ? `${z.emoji} ${z.name}の運勢` : '今日の運勢';
-      } else {
-        $('rc-genre').textContent = c ? `${c.emoji} ${c.label}` : '';
-        $('rc-worry').textContent = w ? w.label : '今日の運勢';
-      }
-      
-      $('rc-gal').textContent = `${g.emoji} ${g.name}`;
+
       $('rc-rank').textContent = r.rank || '';
       $('rc-title').textContent = r.title || '';
       const filled = Math.round(score / 10);
@@ -761,11 +746,22 @@
       $('rc-gal-img').src = `img/gal-${g.id}.webp`;
       $('rc-gal-caption').textContent = `担当：${g.emoji} ${g.name}`;
       $('rc-advice').textContent = r.advice || '';
-      $('rc-quote').textContent = QUOTES[Math.floor(Math.random() * QUOTES.length)];
-      $('rc-quote-by').textContent = `── ${g.name}より`;
-      $('rc-total').textContent = `${score} pt`;
+      const quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      $('rc-quote').textContent = quote;
       $('rc-code').textContent = `GAL-${state.fortuneType === 'daily' ? 'DAILY' : c.id.toUpperCase()}-${no}`;
       $('demo-note').classList.toggle('hidden', !demo);
+
+      // レシートプリンター用に、印刷する内容を覚えておく
+      lastPrint = {
+        date: $('rc-date').textContent, no,
+        galName: g.name, galId: g.id,
+        rank: r.rank || '', title: r.title || '', score,
+        fortune: r.fortune || '', luckyItem: r.luckyItem || '', luckyItemReason: r.luckyItemReason || '',
+        luckyColor: r.luckyColor || '', advice: r.advice || '',
+        quote, code: $('rc-code').textContent,
+      };
+      setPrintStatus('');
+      $('print-btn').disabled = false;
 
       setNav(5);
       show('view-5');
@@ -778,6 +774,49 @@
       receipt.addEventListener('animationend', () => {
         led.className = 'absolute right-3 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400';
       }, { once: true });
+    }
+
+    /* ---------- レシートプリンターへ送る ---------- */
+    let lastPrint = null;
+
+    function setPrintStatus(msg, tone = 'info') {
+      const el = $('print-status');
+      el.textContent = msg;
+      el.className = `min-h-[1.25rem] text-center text-sm font-bold ${tone === 'error' ? 'text-rose-600' : 'text-emerald-700'}`;
+    }
+
+    async function sendToPrinter() {
+      if (!lastPrint) return;
+      const btn = $('print-btn');
+      btn.disabled = true;
+      setPrintStatus('レシートを準備中…');
+      try {
+        const mono = toMonoBitmap(await drawReceipt(lastPrint));
+        const res = await fetch('/api/print', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ width: mono.width, height: mono.height, bits: bitsToBase64(mono.bits) }),
+        });
+        if (isLocal && [404, 405, 501].includes(res.status)) {
+          // 静的サーバーでの確認用：印刷される画像を画面に出す
+          showPrintPreview(mono);
+          setPrintStatus('（確認用）印刷される画像を表示したよ');
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `送れなかった…（${res.status}）`);
+        setPrintStatus(data.waiting > 1 ? `プリンターに送ったよ！（${data.waiting}枚待ち）` : 'プリンターに送ったよ！ちょっと待ってね🖨️');
+      } catch (err) {
+        setPrintStatus(err.message || '送れなかった…もう一回押してみて🙏', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function showPrintPreview(mono) {
+      const box = $('print-preview-img');
+      box.replaceChildren(bitmapToCanvas(mono));
+      $('print-preview').showModal();
     }
 
     function demoResult() {
@@ -806,7 +845,8 @@
     $('run-btn').addEventListener('click', runFortune);
     $('retry-btn').addEventListener('click', runFortune);
     $('start-btn').addEventListener('click', () => go(1));
-    $('print-btn').addEventListener('click', () => window.print());
+    $('print-btn').addEventListener('click', sendToPrinter);
+    $('print-preview-close').addEventListener('click', () => $('print-preview').close());
     $('restart-btn').addEventListener('click', () => {
       state.category = state.worry = state.gal = state.fortuneType = state.zodiac = state.moodColor = null;
       show('view-0');
