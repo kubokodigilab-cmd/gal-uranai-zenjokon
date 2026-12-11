@@ -19,14 +19,31 @@ const PERSONAS = {
     '平成（90年代後半）のコギャル。ルーズソックスにプリクラ命。「チョベリグ」「チョベリバ」「MK5（マジで決める5秒前）」「〜じゃん？」「超〜」などコギャル語を楽しく使う。明るくノリがいい。',
 };
 
-// 占い結果の形。ラッキーアイテムの候補（enum）は占いのたびに差し込む。
+// 運勢ランクはここでくじ引きのように決める（AI に任せると良いランクばかりになるため）。
+// weight が大きいほど出やすい。アゲ度（score）は min〜max の間でランダム。
+const RANKS = [
+  { rank: '超大吉', weight: 15, min: 90, max: 100 },
+  { rank: '大吉', weight: 20, min: 80, max: 89 },
+  { rank: '中吉', weight: 20, min: 70, max: 79 },
+  { rank: '小吉', weight: 15, min: 60, max: 69 },
+  { rank: '吉', weight: 10, min: 50, max: 59 },
+  { rank: 'ミニ吉', weight: 10, min: 40, max: 49 },
+  { rank: '末吉', weight: 10, min: 30, max: 39 },
+];
+function drawRank() {
+  let n = Math.random() * RANKS.reduce((sum, r) => sum + r.weight, 0);
+  const r = RANKS.find((x) => (n -= x.weight) < 0) ?? RANKS[0];
+  return { rank: r.rank, score: r.min + Math.floor(Math.random() * (r.max - r.min + 1)) };
+}
+
+// 占い結果の形。ランクとラッキーアイテムの候補（enum）は占いのたびに差し込む。
 const FIELDS = ['rank', 'title', 'score', 'fortune', 'luckyItem', 'luckyItemReason', 'luckyColor', 'advice'];
-const responseSchema = (items) => ({
+const responseSchema = (items, rank) => ({
   type: 'object',
   properties: {
-    rank: { type: 'string', enum: ['超大吉', '大吉', '中吉', '小吉', '吉', '末吉'], description: '運勢ランク' },
+    rank: { type: 'string', enum: [rank], description: '運勢ランク（指定されたものをそのまま）' },
     title: { type: 'string', description: '結果のキャッチコピー（ギャル語、25文字以内）' },
-    score: { type: 'integer', description: 'アゲ度（0〜100の整数）。ランクと整合させる' },
+    score: { type: 'integer', description: 'アゲ度（指定された数字をそのまま）' },
     fortune: { type: 'string', description: '悩みカテゴリーに沿った今日の運勢（ギャル語、80〜140文字）' },
     luckyItem: { type: 'string', enum: items, description: 'ラッキーアイテム。候補リストから表記そのままで1つ選ぶ' },
     luckyItemReason: { type: 'string', description: 'そのアイテムが効く理由（ギャル語、50文字以内）' },
@@ -92,7 +109,7 @@ export async function onRequestPost({ request, env }) {
     'ルール:',
     '- 日本語のギャル語で、明るく前向きに。読んだ人の気分が上がることが最優先。',
     '- 学校行事で読まれても安心な内容にする（お酒・タバコ・ギャンブル・性的な話題・暴力・人を傷つける表現は出さない）。',
-    '- 運勢ランクは基本ポジティブに（凶は出さない）。低めの日でも「ここを気をつければ逆転できる」という形にする。',
+    '- 運勢ランクとアゲ度は指定されたものを使い、文章の明るさをランクに合わせる。ミニ吉や末吉のような低めの日でも、落ち込ませずに「ここを気をつければ逆転できる」という形にする。',
     '- 医療・投資・法律などの断定的な助言はしない。健康の悩みには無理をしないよう促す程度にとどめる。',
     '- ラッキーアイテムは必ず「候補リスト」の中から、悩みに一番合いそうなものを表記そのままで1つ選ぶ。理由（luckyItemReason）でその悩みとのつながりをギャル語で説明する。',
     '- 毎回少しずつ違う結果になるよう、ラッキーカラーはバリエーション豊かに。',
@@ -116,6 +133,9 @@ export async function onRequestPost({ request, env }) {
     ].join('\n');
   }
 
+  const drawn = drawRank();
+  userPrompt += `\n今日の運勢ランクは「${drawn.rank}」、アゲ度は${drawn.score}。このランクに合う内容で書いてね。`;
+
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
 
   let message;
@@ -128,7 +148,7 @@ export async function onRequestPost({ request, env }) {
       output_config: {
         // 短い文章なので、考える深さは浅めにして待ち時間を短くする
         effort: 'low',
-        format: { type: 'json_schema', schema: responseSchema(items) },
+        format: { type: 'json_schema', schema: responseSchema(items, drawn.rank) },
       },
     });
   } catch (err) {
@@ -170,7 +190,9 @@ export async function onRequestPost({ request, env }) {
     return json({ error: '占い結果がうまく読めなかった…もう一回やってみて🙏' }, 502);
   }
 
-  result.score = Math.max(0, Math.min(100, Math.round(Number(result.score) || 0)));
+  // ランクとアゲ度は、こちらで決めたものに必ずそろえる
+  result.rank = drawn.rank;
+  result.score = drawn.score;
   // 念のため：候補にないアイテムが返ってきたら候補からランダムに差し替える
   if (!items.includes(result.luckyItem)) {
     result.luckyItem = items[Math.floor(Math.random() * items.length)];
