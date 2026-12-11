@@ -22,9 +22,9 @@ const PERSONAS = {
 // 運勢ランクはここでくじ引きのように決める（AI に任せると良いランクばかりになるため）。
 // weight が大きいほど出やすい。アゲ度（score）は min〜max の間でランダム。
 const RANKS = [
-  { rank: '超大吉', weight: 20, min: 90, max: 100 },
-  { rank: '大吉', weight: 30, min: 70, max: 89 },
-  { rank: 'ミニ吉', weight: 50, min: 40, max: 69 },
+  { rank: '超大吉', weight: 20, min: 95, max: 100 },
+  { rank: '大吉', weight: 30, min: 88, max: 94 },
+  { rank: 'ミニ吉', weight: 50, min: 80, max: 87 },
 ];
 function drawRank() {
   let n = Math.random() * RANKS.reduce((sum, r) => sum + r.weight, 0);
