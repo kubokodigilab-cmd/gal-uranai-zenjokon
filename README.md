@@ -1,12 +1,12 @@
 # ギャル占い（MVP）
 
-悩みカテゴリー → ギャルタイプを選んで、Gemini API が「運勢・ラッキーアイテム・ギャル語アドバイス」を生成する Web アプリ。
+悩みカテゴリー → ギャルタイプを選んで、Claude API（Anthropic）が「運勢・ラッキーアイテム・ギャル語アドバイス」を生成する Web アプリ。
 
 ## 構成
 
 ```
 public/index.html          画面（HTML + Tailwind CDN + Vanilla JS）
-functions/api/fortune.js   占いのプログラム（Gemini を呼ぶ API。キーはここだけで使う）
+functions/api/fortune.js   占いのプログラム（Claude を呼ぶ API。キーはここだけで使う）
 public/thermal.js          レシートプリンター（58mm）用の白黒画像を作る
 src/worker.js              Cloudflare Workers 用の入口（/api/fortune を占いへ、/api/print を印刷待ちの列へ、ほかは public/ へ）
 src/print-queue.js         印刷待ちの列（Durable Object）
@@ -18,7 +18,7 @@ wrangler.toml              Workers 設定（画面ファイル = public）
 
 ## ローカルで動かす
 
-1. Gemini API キーを Google AI Studio で発行
+1. Claude API キーを Claude Console（platform.claude.com）で発行
 2. `.dev.vars.example` を `.dev.vars` にコピーしてキーを書く
 3. 起動
 
@@ -41,7 +41,7 @@ http://localhost:8787 を開く。
 | デプロイ コマンド | `npx wrangler deploy` |
 | プレビュー コマンド（本番以外のブランチ） | `npx wrangler versions upload` |
 
-API キーは「設定」→「変数とシークレット」に、種類「シークレット」で `GEMINI_API_KEY` として登録する。
+API キーは「設定」→「変数とシークレット」に、種類「シークレット」で `ANTHROPIC_API_KEY` として登録する。
 
 Pages として公開することもできる（ビルド コマンド `npm install`、ビルド出力ディレクトリ `public`）。その場合は `functions/api/fortune.js` が使われる。
 
@@ -77,7 +77,7 @@ iPad「印刷する」→ レシートを 58mm の白黒画像にする → Clou
 
 ## 利用者の年齢についての注意
 
-Gemini API の利用規約は、キーを使う人が18歳以上であることに加えて、18歳未満に向けたアプリや18歳未満が使う可能性の高いアプリへの組み込みを禁じている（https://ai.google.dev/gemini-api/terms）。生徒が使う場面で公開する前に、規約を確認すること。
+利用者は生徒（18歳未満）を想定している。Gemini（AI Studio・Vertex AI とも）の規約は18歳未満が使うアプリへの組み込みを禁じているため、Claude API を使っている。Claude API で18歳未満向けに提供するときの条件（年齢に合った安全対策、AI を使っていることの表示など）は、公開前に Anthropic の最新の規約で確認すること。このアプリでは、AI への指示で学校行事に合わない話題を出さないようにし、レシートに「AI が作った文章」と表示している。
 
 ## カスタマイズ
 
@@ -85,8 +85,8 @@ Gemini API の利用規約は、キーを使う人が18歳以上であること�
 - ラッキーアイテムの候補: `public/data.js` の `LUCKY_ITEMS`（AI はジャンル別＋共通の候補から1つ選ぶ）
 - 贈ることば: `public/data.js` の `QUOTES`（ランダムで1つ表示）
 - ギャルの口調: `functions/api/fortune.js` の `PERSONAS`（キーは `data.js` の GALS の id と揃える）
-- モデル: 環境変数 `GEMINI_MODEL`（既定 `gemini-3.5-flash-lite`）
-- 出力項目: `fortune.js` の `RESPONSE_SCHEMA`
+- モデル: 環境変数 `CLAUDE_MODEL`（既定 `claude-haiku-5-5`）
+- 出力項目: `fortune.js` の `responseSchema`
 
 ## 本番前にやるといいこと
 

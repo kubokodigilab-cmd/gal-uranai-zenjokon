@@ -1,4 +1,7 @@
 {
   "name": "gal-uranai",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  }
 }
