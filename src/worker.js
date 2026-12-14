@@ -1,6 +1,6 @@
 // Cloudflare Workers 用の入口。
 // /api/fortune は占いのプログラムへ、/api/print は印刷待ちの列へ、それ以外は public/ の画面ファイルへ回す。
-// （Pages として公開する場合は functions/api/fortune.js が使われ、このファイルは使われない）
+// （Pages として公開する場合は functions/api/fortune.js が使われ、このファイルと印刷の列は使われない）
 
 import { onRequestPost } from '../functions/api/fortune.js';
 export { PrintQueue } from './print-queue.js';
@@ -43,7 +43,7 @@ async function addPrint(request, env) {
   return json({ ok: true, waiting: res.waiting });
 }
 
-// 印刷係（Mac・M5Stack）から：いちばん古いレシートを1枚もらう。合言葉（PRINT_TOKEN）が必要。
+// 印刷係（会場のパソコン）から：いちばん古いレシートを1枚もらう。合言葉（PRINT_TOKEN）が必要。
 async function takePrint(request, env) {
   if (!env.PRINT_TOKEN) return json({ error: 'PRINT_TOKEN が設定されていません' }, 503);
   if (request.headers.get('Authorization') !== `Bearer ${env.PRINT_TOKEN}`) {

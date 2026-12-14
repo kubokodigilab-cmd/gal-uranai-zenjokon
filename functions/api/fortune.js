@@ -1,9 +1,9 @@
-// Cloudflare Pages Function: POST /api/fortune
+// 占いの API: POST /api/fortune（Workers では src/worker.js から呼ばれる。Pages Functions としても動く）
 // Claude API（Anthropic）のキーはブラウザに出さず、ここ（サーバー側）だけで使う。
 // 環境変数: ANTHROPIC_API_KEY（必須） / CLAUDE_MODEL（任意、既定 claude-haiku-5-5）
 
 import Anthropic from '@anthropic-ai/sdk';
-import { CATEGORIES, GALS, QUOTES, ZODIAC_SIGNS, MOOD_COLORS, luckyItemsFor } from '../../public/data.js';
+import { CATEGORIES, GALS, ZODIAC_SIGNS, MOOD_COLORS, luckyItemsFor, quotesFor } from '../../public/data.js';
 
 // キャラの口調設定（サーバー側だけで使う）。キーは data.js の GALS の id と揃える。
 const PERSONAS = {
@@ -110,7 +110,7 @@ export async function onRequestPost({ request, env }) {
     '- 医療・投資・法律などの断定的な助言はしない。健康の悩みには無理をしないよう促す程度にとどめる。',
     '- ラッキーアイテムは必ず「候補リスト」の中から、悩みに一番合いそうなものを表記そのままで1つ選ぶ。理由（luckyItemReason）でその悩みとのつながりをギャル語で説明する。',
     '- 毎回少しずつ違う結果になるよう、ラッキーカラーはバリエーション豊かに。',
-    '- 名言（quote）は名言リストの中から、キャッチコピー（title）・運勢・アドバイスと同じ方向・同じ気分の言葉を表記そのままで1つ選ぶ。キャッチコピーと名言が別の話にならないようにする。',
+    '- 名言（quote）は名言リストの中から、悩みの内容に一番近く、キャッチコピー（title）・運勢・アドバイスと同じ方向・同じ気分の言葉を表記そのままで1つ選ぶ。キャッチコピーと名言が別の話にならないようにする。',
   ].join('\n');
 
   let userPrompt;
@@ -133,7 +133,7 @@ export async function onRequestPost({ request, env }) {
 
   const drawn = drawRank();
   // 名言の候補（毎回並び順を変えて、いつも同じものが選ばれないようにする）
-  const quotes = [...QUOTES].sort(() => Math.random() - 0.5);
+  const quotes = quotesFor(category.id).sort(() => Math.random() - 0.5);
   userPrompt += `\n名言リスト：${quotes.join('／')}`;
   userPrompt += `\n今日の運勢ランクは「${drawn.rank}」、アゲ度は${drawn.score}。このランクに合う内容で書いてね。`;
 
@@ -195,8 +195,8 @@ export async function onRequestPost({ request, env }) {
   result.rank = drawn.rank;
   result.score = drawn.score;
   // 念のため：候補にないアイテムが返ってきたら候補からランダムに差し替える
-  if (!QUOTES.includes(result.quote)) {
-    result.quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  if (!quotes.includes(result.quote)) {
+    result.quote = quotes[Math.floor(Math.random() * quotes.length)];
   }
   if (!items.includes(result.luckyItem)) {
     result.luckyItem = items[Math.floor(Math.random() * items.length)];

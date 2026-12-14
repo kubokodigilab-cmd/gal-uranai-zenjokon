@@ -1,5 +1,5 @@
 // レシートの印刷待ちの列（Cloudflare Durable Object）。
-// iPad が送った白黒画像をここに置き、会場の「印刷係」（Mac や M5Stack）が古い順に1枚ずつ取りに来る。
+// iPad が送った白黒画像をここに置き、会場の「印刷係」（パソコンで動かす printer/ のプログラム）が古い順に1枚ずつ取りに来る。
 // 取り出しは1か所で順番に処理されるので、同じレシートが2回印刷されることはない。
 
 import { DurableObject } from 'cloudflare:workers';
